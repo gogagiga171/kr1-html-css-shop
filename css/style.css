@@ -1827,3 +1827,602 @@ img {
         font-size: 14px;
     }
 }
+
+/* Account system */
+.header-account {
+ position: relative;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ gap: 8px;
+ min-height: 44px;
+ padding: 8px 12px;
+ border: 1px solid var(--border);
+ color: var(--text);
+ text-decoration: none;
+ font-size: 10px;
+ letter-spacing: .08em;
+ font-weight: 600;
+ white-space: nowrap;
+ transition: border-color .2s,color .2s;
+}
+
+.header-account:hover,.header-account.is-current {
+ border-color: var(--accent);
+ color: var(--accent);
+}
+
+.header-account__icon {
+ font-size: 20px;
+ line-height: 1;
+ color: var(--accent);
+}
+
+.header-notifications {
+ position: absolute;
+ top: -7px;
+ right: -7px;
+ min-width: 18px;
+ height: 18px;
+ padding: 0 4px;
+ display: grid;
+ place-items: center;
+ border-radius: 50px;
+ background: var(--accent);
+ color: #fff;
+ font-size: 10px;
+ font-weight: 700;
+ box-shadow: 0 0 0 2px var(--bg);
+}
+
+.header-notifications[hidden] {
+ display: none!important;
+}
+
+.profile-page {
+}
+
+.profile-page .section-title {
+ margin-bottom: 35px;
+}
+
+.profile-auth,.profile-overview,.profile-stat,.fortune-section,.profile-section {
+ border: 1px solid var(--border);
+ background: var(--panel);
+ padding: 24px;
+ margin: 0 0 24px;
+}
+
+.profile-auth {
+ max-width: 560px;
+}
+
+.profile-auth__tabs {
+ display: flex;
+ gap: 10px;
+ margin-bottom: 20px;
+}
+
+.profile-auth__tabs button {
+ flex: 1;
+}
+
+.profile-auth__tabs .is-active {
+ border-color: var(--accent);
+ color: var(--accent);
+}
+
+.profile-auth__form {
+ display: grid;
+ gap: 14px;
+}
+
+.profile-auth__form label {
+ display: grid;
+ gap: 8px;
+ color: var(--muted);
+ font-size: 11px;
+ letter-spacing: .08em;
+}
+
+.profile-auth__form input {
+ width: 100%;
+ padding: 13px;
+ border: 1px solid var(--border);
+ background: var(--bg-deep);
+ color: var(--text);
+}
+
+.profile-auth__form input[hidden] {
+ display: none;
+}
+
+.profile-auth__form label[hidden] {
+ display: none;
+}
+
+.profile-overview {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 16px;
+}
+
+.profile-overview h2 {
+ margin: 0 0 6px;
+}
+
+.profile-overview p {
+ margin: 0;
+ color: var(--muted);
+}
+
+.profile-stats {
+ display: grid;
+ grid-template-columns: repeat(2,minmax(0,1fr));
+ gap: 16px;
+ margin-bottom: 24px;
+}
+
+.profile-stat {
+ display: grid;
+ gap: 8px;
+ margin: 0;
+}
+
+.profile-stat span,.profile-stat small {
+ color: var(--muted);
+ font-size: 11px;
+ letter-spacing: .07em;
+}
+
+.profile-stat strong {
+ font-size: 34px;
+ color: var(--accent);
+}
+
+.fortune-section {
+ text-align: center;
+ padding: 32px 20px;
+}
+
+.fortune-section h2,.profile-section h2 {
+ margin: 0 0 12px;
+ font-size: clamp(20px,3vw,30px);
+}
+
+.fortune-wheel-wrap {
+ position: relative;
+ width: min(330px,80vw);
+ margin: 34px auto 24px;
+}
+
+.fortune-wheel {
+ position: relative;
+ width: 100%;
+ aspect-ratio: 1;
+ border-radius: 50%;
+ background: conic-gradient(#d65335 0deg 60deg,#343b3c 60deg 120deg,#d65335 120deg 180deg,#343b3c 180deg 240deg,#d65335 240deg 300deg,#343b3c 300deg 360deg);
+ border: 8px solid var(--border);
+ box-shadow: 0 10px 40px #0005;
+ transition: transform 4s cubic-bezier(.12,.75,.14,1);
+}
+
+.fortune-wheel-pointer {
+ position: absolute;
+ z-index: 5;
+ top: -21px;
+ left: 50%;
+ transform: translateX(-50%);
+ color: var(--text);
+ font-size: 27px;
+ line-height: 1;
+ text-shadow: 0 2px 5px #000;
+ pointer-events: none;
+}
+
+.fortune-wheel.is-spinning {
+ transform: rotate(1800deg);
+ transition: transform 4s cubic-bezier(.12,.75,.14,1);
+}
+
+.fortune-wheel__segments {
+ position: absolute;
+ inset: 0;
+}
+
+.fortune-wheel__segments span {
+ position: absolute;
+ left: 50%;
+ top: 50%;
+ width: 88px;
+ margin: -10px 0 0 -44px;
+ color: #fff;
+ text-align: center;
+ font-weight: 800;
+ font-size: 15px;
+ line-height: 20px;
+ text-shadow: 0 2px 3px #000;
+ transform: rotate(0deg) translateY(-105px) rotate(0deg);
+}
+
+.fortune-wheel__segments span:nth-child(2) {
+ transform: rotate(60deg) translateY(-105px) rotate(-60deg);
+}
+
+.fortune-wheel__segments span:nth-child(3) {
+ transform: rotate(120deg) translateY(-105px) rotate(-120deg);
+}
+
+.fortune-wheel__segments span:nth-child(4) {
+ transform: rotate(180deg) translateY(-105px) rotate(-180deg);
+}
+
+.fortune-wheel__segments span:nth-child(5) {
+ transform: rotate(240deg) translateY(-105px) rotate(-240deg);
+}
+
+.fortune-wheel__segments span:nth-child(6) {
+ transform: rotate(300deg) translateY(-105px) rotate(-300deg);
+}
+
+.fortune-wheel__hub {
+ position: absolute;
+ left: 50%;
+ top: 50%;
+ transform: translate(-50%,-50%);
+ width: 64px;
+ height: 64px;
+ border-radius: 50%;
+ display: grid;
+ place-items: center;
+ background: var(--bg-deep);
+ border: 4px solid var(--border);
+ color: var(--accent);
+ font-weight: 800;
+}
+
+.fortune-section button:disabled {
+ opacity: .5;
+ cursor: not-allowed;
+}
+
+.profile-section {
+ padding: 26px;
+}
+
+.profile-section .products-grid {
+ margin-top: 20px;
+}
+
+.profile-reviews,.profile-notifications {
+ display: grid;
+ gap: 12px;
+}
+
+.profile-review,.profile-notification {
+ display: block;
+ color: var(--text);
+ text-decoration: none;
+ border: 1px solid var(--border);
+ padding: 16px;
+ background: var(--bg-deep);
+ transition: border-color .2s,background .2s;
+}
+
+.profile-review:hover,.profile-notification:hover {
+ border-color: var(--accent);
+}
+
+.profile-review span,.profile-review small,.profile-notification small {
+ color: var(--muted);
+ font-size: 12px;
+}
+
+.profile-review p,.profile-notification p {
+ margin: 8px 0;
+}
+
+.profile-notification.is-unread {
+ border-left: 4px solid var(--accent);
+ background: color-mix(in srgb,var(--accent) 10%,var(--panel));
+}
+
+.profile-unread-count {
+ color: var(--accent);
+ font-size: 14px;
+}
+
+.muted {
+ color: var(--muted);
+}
+
+.review-replies {
+ margin-top: 12px;
+ padding: 12px 14px;
+ border-left: 2px solid var(--accent);
+ background: var(--bg-deep);
+}
+
+.review-reply {
+ padding: 8px 0;
+ border-bottom: 1px solid var(--border);
+}
+
+.review-reply:last-child {
+ border-bottom: 0;
+}
+
+.review-reply__author {
+ font-weight: 700;
+}
+
+.review-reply__date {
+ color: var(--muted);
+ font-size: 11px;
+}
+
+.review-reply-form {
+ margin-top: 12px;
+ display: grid;
+ gap: 8px;
+}
+
+.review-reply-form textarea {
+ padding: 10px;
+ background: var(--bg-deep);
+ color: var(--text);
+ border: 1px solid var(--border);
+ min-height: 72px;
+}
+
+.review-reply-form button {
+ justify-self: start;
+}
+
+@media(max-width:700px) {
+ .header-account {
+  order: 2;
+  margin-left: 0;
+  padding: 7px 8px;
+  min-height: 38px;
+ }
+
+ .header-account__label {
+  display: none;
+ }
+
+ .header-account__icon {
+  font-size: 18px;
+ }
+
+ .profile-auth,.profile-overview,.profile-stat,.fortune-section,.profile-section {
+  padding: 16px;
+ }
+
+ .profile-stats {
+  gap: 10px;
+ }
+
+ .profile-stat strong {
+  font-size: 26px;
+ }
+
+ .profile-overview {
+  align-items: flex-start;
+  flex-direction: column;
+ }
+
+ .fortune-wheel__segments span {
+  width: 76px;
+  margin-left: -38px;
+  font-size: 13px;
+  transform: rotate(0deg) translateY(clamp(-105px, -26vw, -72px)) rotate(0deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(2) {
+  transform: rotate(60deg) translateY(clamp(-105px, -26vw, -72px)) rotate(-60deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(3) {
+  transform: rotate(120deg) translateY(clamp(-105px, -26vw, -72px)) rotate(-120deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(4) {
+  transform: rotate(180deg) translateY(clamp(-105px, -26vw, -72px)) rotate(-180deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(5) {
+  transform: rotate(240deg) translateY(clamp(-105px, -26vw, -72px)) rotate(-240deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(6) {
+  transform: rotate(300deg) translateY(clamp(-105px, -26vw, -72px)) rotate(-300deg);
+ }
+
+ .header-account {
+  width: 38px;
+  order: 2;
+ }
+}
+
+.fortune-wheel.is-spinning {
+ animation: fortuneSpin 4s cubic-bezier(.12,.75,.14,1) forwards;
+ transition: none;
+}
+
+.fortune-wheel.is-won {
+ transition: transform .35s ease;
+}
+
+.review-reply.is-highlighted {
+ outline: 2px solid var(--accent);
+ box-shadow: 0 0 24px color-mix(in srgb,var(--accent) 25%,transparent);
+ animation: replyPulse 1.8s ease-out 2;
+}
+
+@keyframes fortuneSpin {
+ from {
+  transform: rotate(0);
+ }
+
+ to {
+  transform: rotate(1800deg);
+ }
+}
+
+@keyframes replyPulse {
+ 50% {
+  background: color-mix(in srgb,var(--accent) 18%,var(--bg-deep));
+ }
+}
+
+.order-bonus-option {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ color: var(--muted);
+ font-size: 12px;
+ padding: 8px 0;
+}
+
+.order-bonus-option input {
+ accent-color: var(--accent);
+}
+
+.profile-review.is-unread {
+ border-left: 4px solid var(--accent);
+ background: color-mix(in srgb,var(--accent) 8%,var(--bg-deep));
+}
+
+/* Fortune wheel: labels centered in each 60-degree sector, radial with their bottoms toward the hub. */
+.fortune-wheel-wrap {
+ isolation: isolate;
+}
+
+.fortune-wheel {
+ position: relative;
+ z-index: 1;
+ overflow: hidden;
+}
+
+.fortune-wheel-pointer {
+ z-index: 10;
+ top: -23px;
+ left: 50%;
+ transform: translateX(-50%);
+}
+
+.fortune-wheel__segments span {
+ width: 88px;
+ margin: -10px 0 0 -44px;
+ transform: rotate(30deg) translateY(-102px) rotate(180deg);
+}
+
+.fortune-wheel__segments span:nth-child(2) {
+ transform: rotate(90deg) translateY(-102px) rotate(180deg);
+}
+
+.fortune-wheel__segments span:nth-child(3) {
+ transform: rotate(150deg) translateY(-102px) rotate(180deg);
+}
+
+.fortune-wheel__segments span:nth-child(4) {
+ transform: rotate(210deg) translateY(-102px) rotate(180deg);
+}
+
+.fortune-wheel__segments span:nth-child(5) {
+ transform: rotate(270deg) translateY(-102px) rotate(180deg);
+}
+
+.fortune-wheel__segments span:nth-child(6) {
+ transform: rotate(330deg) translateY(-102px) rotate(180deg);
+}
+
+@media(max-width:700px) {
+ .fortune-wheel__segments span {
+  width: 76px;
+  margin: -10px 0 0 -38px;
+  font-size: 13px;
+  transform: rotate(30deg) translateY(clamp(-102px,-26vw,-72px)) rotate(180deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(2) {
+  transform: rotate(90deg) translateY(clamp(-102px,-26vw,-72px)) rotate(180deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(3) {
+  transform: rotate(150deg) translateY(clamp(-102px,-26vw,-72px)) rotate(180deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(4) {
+  transform: rotate(210deg) translateY(clamp(-102px,-26vw,-72px)) rotate(180deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(5) {
+  transform: rotate(270deg) translateY(clamp(-102px,-26vw,-72px)) rotate(180deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(6) {
+  transform: rotate(330deg) translateY(clamp(-102px,-26vw,-72px)) rotate(180deg);
+ }
+}
+
+/* Fortune wheel: labels face inward; wheel stops its selected sector at the fixed pointer. */
+.fortune-wheel {
+ transition: transform 4s cubic-bezier(.12,.75,.14,1);
+}
+
+.fortune-wheel.is-spinning {
+ animation: none;
+}
+
+.fortune-wheel__segments span {
+ transform: rotate(30deg) translateY(-102px) rotate(0deg);
+}
+
+.fortune-wheel__segments span:nth-child(2) {
+ transform: rotate(90deg) translateY(-102px) rotate(0deg);
+}
+
+.fortune-wheel__segments span:nth-child(3) {
+ transform: rotate(150deg) translateY(-102px) rotate(0deg);
+}
+
+.fortune-wheel__segments span:nth-child(4) {
+ transform: rotate(210deg) translateY(-102px) rotate(0deg);
+}
+
+.fortune-wheel__segments span:nth-child(5) {
+ transform: rotate(270deg) translateY(-102px) rotate(0deg);
+}
+
+.fortune-wheel__segments span:nth-child(6) {
+ transform: rotate(330deg) translateY(-102px) rotate(0deg);
+}
+
+@media(max-width:700px) {
+ .fortune-wheel__segments span {
+  transform: rotate(30deg) translateY(clamp(-102px,-26vw,-72px)) rotate(0deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(2) {
+  transform: rotate(90deg) translateY(clamp(-102px,-26vw,-72px)) rotate(0deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(3) {
+  transform: rotate(150deg) translateY(clamp(-102px,-26vw,-72px)) rotate(0deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(4) {
+  transform: rotate(210deg) translateY(clamp(-102px,-26vw,-72px)) rotate(0deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(5) {
+  transform: rotate(270deg) translateY(clamp(-102px,-26vw,-72px)) rotate(0deg);
+ }
+
+ .fortune-wheel__segments span:nth-child(6) {
+  transform: rotate(330deg) translateY(clamp(-102px,-26vw,-72px)) rotate(0deg);
+ }
+}

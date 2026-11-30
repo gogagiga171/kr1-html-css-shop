@@ -30,9 +30,27 @@
     async function renderReviews(){
         try {
             const reviews=await getReviews();
-            summary.textContent=reviews.length?`Средняя оценка: ${(reviews.reduce((s,r)=>s+s.rating,0)/reviews.length).toFixed(1)} из 5 · Отзывов: ${reviews.length}`:"Пока нет отзывов. Будьте первым!";
+            const ratings=reviews.map(review=>Number(review.rating ?? review.Rating)).filter(rating=>Number.isFinite(rating)&&rating>=1&&rating<=5);
+            const average=ratings.length?(ratings.reduce((sum,rating)=>sum+rating,0)/ratings.length).toFixed(1):null;
+            summary.textContent=reviews.length
+                ? `Средняя оценка: ${average ?? "нет данных"} из 5 · Отзывов: ${reviews.length}`
+                : "Пока нет отзывов. Будьте первым!";
             list.replaceChildren();
-            reviews.forEach(review=>{const card=document.createElement("article");card.className="review-card";const title=document.createElement("h4");title.textContent=review.author;const rating=document.createElement("p");rating.className="review-card__rating";rating.textContent=`Оценка: ${review.rating} из 5`;const body=document.createElement("p");body.textContent=review.text;const date=document.createElement("time");date.textContent=new Date(review.date).toLocaleDateString("ru-RU");card.append(title,rating,body,date);list.append(card);});
+            reviews.forEach(review=>{
+                const card=document.createElement("article");card.className="review-card";card.dataset.reviewId=review.id;
+                const title=document.createElement("h4");title.textContent=review.author;
+                const rating=document.createElement("p");rating.className="review-card__rating";rating.textContent=`Оценка: ${Number(review.rating ?? review.Rating) || "—"} из 5`;
+                const body=document.createElement("p");body.textContent=review.text;
+                const date=document.createElement("time");date.textContent=new Date(review.date).toLocaleDateString("ru-RU");
+                card.append(title,rating,body,date);
+                if(review.replies?.length){const replyBox=document.createElement("div");replyBox.className="review-replies";replyBox.innerHTML="<strong>ОТВЕТЫ</strong>";
+                    review.replies.forEach(reply=>{const row=document.createElement("div");row.className="review-reply";row.id=`review-reply-${reply.id}`;const author=document.createElement("div");author.className="review-reply__author";author.textContent=reply.author;const text=document.createElement("p");text.textContent=reply.text;const dt=document.createElement("small");dt.className="review-reply__date";dt.textContent=new Date(reply.date).toLocaleDateString("ru-RU");row.append(author,text,dt);replyBox.append(row);});card.append(replyBox);
+                }
+                const replyForm=document.createElement("form");replyForm.className="review-reply-form";replyForm.innerHTML='<textarea name="reply" maxlength="2000" placeholder="Ответить на отзыв…" required></textarea><button class="button button--secondary" type="submit">ОТВЕТИТЬ</button><small class="reply-form-status"></small>';
+                replyForm.addEventListener("submit",async ev=>{ev.preventDefault();const text=replyForm.elements.reply.value.trim();if(!text)return;const status=replyForm.querySelector(".reply-form-status");const button=replyForm.querySelector("button");button.disabled=true;try{const res=await fetch("/api/reviews/reply",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({review_id:review.id,text})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Не удалось отправить ответ");status.textContent="Ответ опубликован.";await renderReviews();}catch(e){status.textContent=e.message||"Войдите в профиль, чтобы отвечать.";if(e.message==="authentication required"){const login=document.createElement("a");login.href="profile.html";login.textContent="Войти в профиль";status.append(" ",login)}button.disabled=false;}});
+                card.append(replyForm);list.append(card);
+            });
+            const params=new URLSearchParams(location.hash.replace(/^#reviews(?:&|$)/,""));const replyId=params.get("reply");if(replyId){const target=document.getElementById(`review-reply-${replyId}`);if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("is-highlighted");fetch("/api/review-replies/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({reply_id:Number(replyId)})});}}
         } catch(error) {console.error(error);summary.textContent="Не удалось загрузить отзывы. Проверьте соединение с сервером.";}
     }
     form.addEventListener("submit",async event=>{

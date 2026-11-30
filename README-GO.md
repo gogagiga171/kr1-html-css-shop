@@ -13,17 +13,20 @@ go mod tidy
 go run .
 ```
 
-Open http://localhost:8080. The backend creates `data/instrumental.db` on first run and seeds product rows from `backend/data/products.json`.
+Open http://localhost:8080. The backend creates `data/instrumental.db` on first run and seeds product rows from `backend/data/products.json`. Database schema upgrades are applied automatically on startup.
 
-## API
-- `GET /api/products` — catalog list
-- `GET /api/reviews?product=<product name>` — reviews for product
-- `POST /api/reviews` — JSON `{ "product_name": "...", "author": "...", "text": "...", "rating": 1..5 }`
-- `GET /api/favorites` — favorites for anonymous browser visitor
-- `POST /api/favorites` — toggle favorite with JSON `{ "product_name": "..." }`
-- `DELETE /api/favorites/<product name>` — remove favorite
+## APIs
+- `GET /api/products` — products/catalog
+- `GET /api/reviews?product=...` — product reviews with reply records
+- `POST /api/reviews` — add review; if signed in, it is attached to the account
+- `POST /api/reviews/reply` — authenticated reply to a review
+- `POST /api/review-replies/read` — mark a reply read for the review owner
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- `GET /api/profile` — account details, bonuses, favorites, own reviews and unread reply notifications
+- `POST /api/wheel/spin` — random wheel prize; one spin per 24 hours
+- `GET/POST /api/favorites`, `DELETE /api/favorites/<product>` — favorites for guest visitors or signed-in accounts
+- `POST /api/orders` — save order request; apply account discount and optionally redeem bonuses
 
-Anonymous favorites are associated with a server-issued HttpOnly cookie. Products, reviews, and favorites are stored in SQLite. Theme choice remains in localStorage because it is a UI preference, not site data.
+Accounts are password-hashed with PBKDF2-HMAC-SHA256 and use HttpOnly session cookies. Signing in or registering merges guest favorites into the account. Bonus rewards add to the account balance; discount rewards are stored as an active account discount and applied to the next order. Bonus points are deducted at order submission.
 
-## Database
-`backend/schema.sql` contains the schema. `backend/data/products.json` is the seed data source. Product records are seeded once when the products table is empty.
+Anonymous favorites are associated with a server-issued HttpOnly cookie. Products, reviews, favorites, accounts, rewards, replies, read markers and order requests are stored in SQLite. Theme choice remains in localStorage as a UI preference.

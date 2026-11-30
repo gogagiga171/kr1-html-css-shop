@@ -26,13 +26,21 @@ type Product struct {
 	Price       int    `json:"price"`
 	Image       string `json:"image"`
 }
+type ReviewReply struct {
+	ID     int64  `json:"id"`
+	Author string `json:"author"`
+	Text   string `json:"text"`
+	Date   string `json:"date"`
+	Read   bool   `json:"read"`
+}
 type Review struct {
-	ID          int64  `json:"id"`
-	ProductName string `json:"product_name"`
-	Author      string `json:"author"`
-	Text        string `json:"text"`
-	Rating      int    `json:"rating"`
-	Date        string `json:"date"`
+	ID          int64         `json:"id"`
+	ProductName string        `json:"product_name"`
+	Author      string        `json:"author"`
+	Text        string        `json:"text"`
+	Rating      int           `json:"rating"`
+	Date        string        `json:"date"`
+	Replies     []ReviewReply `json:"replies,omitempty"`
 }
 type ReviewInput struct {
 	ProductName string `json:"product_name"`
@@ -65,11 +73,14 @@ func main() {
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
 		log.Fatal(err)
 	}
-	db, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on&_journal_mode=WAL")
+	db, err = sql.Open("sqlite3", dbPath+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
 	if err != nil {
 		log.Fatal(err)
 	}
-	db.SetMaxOpenConns(1)
+	// Allow concurrent HTTP handlers and nested read queries. With one connection,
+	// a handler holding rows open while issuing another query deadlocks forever.
+	db.SetMaxOpenConns(8)
+	db.SetMaxIdleConns(4)
 	defer db.Close()
 	if err := migrateAndSeed(); err != nil {
 		log.Fatal(err)
@@ -80,6 +91,7 @@ func main() {
 	mux.HandleFunc("/api/reviews", reviewsHandler)
 	mux.HandleFunc("/api/favorites", favoritesHandler)
 	mux.HandleFunc("/api/favorites/", favoriteDeleteHandler)
+	registerAuthRoutes(mux)
 	mux.Handle("/", staticHandler(webDir))
 
 	addr := ":8080"
@@ -105,11 +117,21 @@ func migrateAndSeed() error {
 		`CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE, author TEXT NOT NULL, text TEXT NOT NULL, rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5), created_at TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS favorites (visitor_id TEXT NOT NULL, product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY(visitor_id, product_name))`,
 		`CREATE INDEX IF NOT EXISTS idx_reviews_product ON reviews(product_name)`,
+		`CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, bonus_balance INTEGER NOT NULL DEFAULT 0, active_discount INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS user_favorites (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE, created_at TEXT NOT NULL, PRIMARY KEY(user_id,product_name))`,
+		`CREATE TABLE IF NOT EXISTS wheel_spins (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, last_spin_at TEXT NOT NULL, prize_kind TEXT NOT NULL, prize_value INTEGER NOT NULL, prize_label TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS review_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, review_id INTEGER NOT NULL REFERENCES reviews(id) ON DELETE CASCADE, account_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, author TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS reply_reads (reply_id INTEGER NOT NULL REFERENCES review_replies(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, read_at TEXT NOT NULL, PRIMARY KEY(reply_id,user_id))`,
+		`CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, product_name TEXT NOT NULL, customer_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, comment TEXT, price INTEGER NOT NULL, discount INTEGER NOT NULL, bonus_spent INTEGER NOT NULL, total INTEGER NOT NULL, created_at TEXT NOT NULL)`,
 	}
 	for _, q := range schema {
 		if _, err := db.Exec(q); err != nil {
 			return err
 		}
+	}
+	if _, err := db.Exec(`ALTER TABLE reviews ADD COLUMN account_id INTEGER REFERENCES users(id)`); err != nil && !strings.Contains(strings.ToLower(err.Error()), "duplicate column") {
+		return err
 	}
 	var count int
 	if err := db.QueryRow(`SELECT COUNT(*) FROM products`).Scan(&count); err != nil {
@@ -123,36 +145,28 @@ func migrateAndSeed() error {
 		return fmt.Errorf("read product seed file: %w", err)
 	}
 	var products []Product
-
-    raw = []byte(strings.TrimSpace(string(raw)))
-
-    if len(raw) == 0 {
-        return fmt.Errorf("products.json is empty")
-    }
-
-    if raw[0] == '[' {
-        // JSON в виде массива
-        if err := json.Unmarshal(raw, &products); err != nil {
-            return fmt.Errorf("decode products array: %w", err)
-        }
-    } else if raw[0] == '{' {
-        // JSON в виде объекта {"products": [...]}
-        var wrapper struct {
-            Products []Product `json:"products"`
-        }
-
-        if err := json.Unmarshal(raw, &wrapper); err != nil {
-            return fmt.Errorf("decode products object: %w", err)
-        }
-
-        products = wrapper.Products
-    } else {
-        return fmt.Errorf("unexpected JSON format in products.json")
-    }
-
-    if len(products) == 0 {
-        return fmt.Errorf("no products found in products.json")
-    }
+	raw = []byte(strings.TrimSpace(string(raw)))
+	if len(raw) == 0 {
+		return fmt.Errorf("products.json is empty")
+	}
+	if raw[0] == '[' {
+		if err := json.Unmarshal(raw, &products); err != nil {
+			return fmt.Errorf("decode products array: %w", err)
+		}
+	} else if raw[0] == '{' {
+		var wrapper struct {
+			Products []Product `json:"products"`
+		}
+		if err := json.Unmarshal(raw, &wrapper); err != nil {
+			return fmt.Errorf("decode products object: %w", err)
+		}
+		products = wrapper.Products
+	} else {
+		return fmt.Errorf("unexpected products.json format")
+	}
+	if len(products) == 0 {
+		return fmt.Errorf("no products found in products.json")
+	}
 	tx, err := db.Begin()
 	if err != nil {
 		return err
@@ -264,6 +278,23 @@ func reviewsHandler(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, 500, map[string]string{"error": "database error"})
 				return
 			}
+			v.Replies = []ReviewReply{}
+			rr, qerr := db.Query(`SELECT rr.id,rr.author,rr.text,rr.created_at,CASE WHEN rd.reply_id IS NULL THEN 0 ELSE 1 END FROM review_replies rr LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE rr.review_id=? ORDER BY rr.id`, func() int64 {
+				if a, ok := currentAccount(r); ok {
+					return a.ID
+				}
+				return -1
+			}(), v.ID)
+			if qerr == nil {
+				for rr.Next() {
+					var rep ReviewReply
+					var read int
+					rr.Scan(&rep.ID, &rep.Author, &rep.Text, &rep.Date, &read)
+					rep.Read = read != 0
+					v.Replies = append(v.Replies, rep)
+				}
+				rr.Close()
+			}
 			out = append(out, v)
 		}
 		writeJSON(w, 200, out)
@@ -281,13 +312,21 @@ func reviewsHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		now := time.Now().UTC().Format(time.RFC3339)
-		res, err := db.Exec(`INSERT INTO reviews(product_name,author,text,rating,created_at) VALUES(?,?,?,?,?)`, in.ProductName, in.Author, in.Text, in.Rating, now)
+		account, logged := currentAccount(r)
+		var res sql.Result
+		var err error
+		if logged {
+			in.Author = account.Name
+			res, err = db.Exec(`INSERT INTO reviews(product_name,author,text,rating,created_at,account_id) VALUES(?,?,?,?,?,?)`, in.ProductName, in.Author, in.Text, in.Rating, now, account.ID)
+		} else {
+			res, err = db.Exec(`INSERT INTO reviews(product_name,author,text,rating,created_at) VALUES(?,?,?,?,?)`, in.ProductName, in.Author, in.Text, in.Rating, now)
+		}
 		if err != nil {
 			writeJSON(w, 500, map[string]string{"error": "could not save review"})
 			return
 		}
 		id, _ := res.LastInsertId()
-		writeJSON(w, 201, Review{id, in.ProductName, in.Author, in.Text, in.Rating, now})
+		writeJSON(w, 201, Review{ID: id, ProductName: in.ProductName, Author: in.Author, Text: in.Text, Rating: in.Rating, Date: now})
 	default:
 		w.Header().Set("Allow", "GET, POST")
 		http.Error(w, "method not allowed", 405)
@@ -295,13 +334,20 @@ func reviewsHandler(w http.ResponseWriter, r *http.Request) {
 }
 func favoritesHandler(w http.ResponseWriter, r *http.Request) {
 	visitor := ensureVisitor(w, r)
-	if visitor == "" {
+	account, logged := currentAccount(r)
+	if visitor == "" && !logged {
 		writeJSON(w, 500, map[string]string{"error": "could not establish visitor session"})
 		return
 	}
 	switch r.Method {
 	case http.MethodGet:
-		rows, err := db.Query(`SELECT p.name,p.popular,p.is_new,p.category,p.description,p.alt,p.price,p.image FROM favorites f JOIN products p ON p.name=f.product_name WHERE f.visitor_id=? ORDER BY f.created_at DESC`, visitor)
+		var rows *sql.Rows
+		var err error
+		if logged {
+			rows, err = db.Query(`SELECT p.name,p.popular,p.is_new,p.category,p.description,p.alt,p.price,p.image FROM user_favorites f JOIN products p ON p.name=f.product_name WHERE f.user_id=? ORDER BY f.created_at DESC`, account.ID)
+		} else {
+			rows, err = db.Query(`SELECT p.name,p.popular,p.is_new,p.category,p.description,p.alt,p.price,p.image FROM favorites f JOIN products p ON p.name=f.product_name WHERE f.visitor_id=? ORDER BY f.created_at DESC`, visitor)
+		}
 		if err != nil {
 			writeJSON(w, 500, map[string]string{"error": "database error"})
 			return
@@ -311,7 +357,7 @@ func favoritesHandler(w http.ResponseWriter, r *http.Request) {
 		for rows.Next() {
 			var p Product
 			var popular, newv int
-			if err := rows.Scan(&p.Name, &popular, &newv, &p.Category, &p.Description, &p.Alt, &p.Price, &p.Image); err != nil {
+			if rows.Scan(&p.Name, &popular, &newv, &p.Category, &p.Description, &p.Alt, &p.Price, &p.Image) != nil {
 				writeJSON(w, 500, map[string]string{"error": "database error"})
 				return
 			}
@@ -322,7 +368,7 @@ func favoritesHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, out)
 	case http.MethodPost:
 		var in FavoriteInput
-		if err := decodeJSON(w, r, &in); err != nil {
+		if decodeJSON(w, r, &in) != nil {
 			writeJSON(w, 400, map[string]string{"error": "invalid JSON"})
 			return
 		}
@@ -331,24 +377,30 @@ func favoritesHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 404, map[string]string{"error": "product not found"})
 			return
 		}
-		var exists int
-		err := db.QueryRow(`SELECT 1 FROM favorites WHERE visitor_id=? AND product_name=?`, visitor, in.ProductName).Scan(&exists)
-		if err == nil {
-			_, err = db.Exec(`DELETE FROM favorites WHERE visitor_id=? AND product_name=?`, visitor, in.ProductName)
-			if err != nil {
+		if logged {
+			var exists int
+			err := db.QueryRow(`SELECT 1 FROM user_favorites WHERE user_id=? AND product_name=?`, account.ID, in.ProductName).Scan(&exists)
+			if err == nil {
+				db.Exec(`DELETE FROM user_favorites WHERE user_id=? AND product_name=?`, account.ID, in.ProductName)
+				writeJSON(w, 200, map[string]bool{"favorited": false})
+			} else if errors.Is(err, sql.ErrNoRows) {
+				db.Exec(`INSERT INTO user_favorites(user_id,product_name,created_at) VALUES(?,?,?)`, account.ID, in.ProductName, time.Now().UTC().Format(time.RFC3339))
+				writeJSON(w, 200, map[string]bool{"favorited": true})
+			} else {
 				writeJSON(w, 500, map[string]string{"error": "database error"})
-				return
 			}
-			writeJSON(w, 200, map[string]any{"favorited": false})
-		} else if errors.Is(err, sql.ErrNoRows) {
-			_, err = db.Exec(`INSERT INTO favorites(visitor_id,product_name,created_at) VALUES(?,?,?)`, visitor, in.ProductName, time.Now().UTC().Format(time.RFC3339))
-			if err != nil {
-				writeJSON(w, 500, map[string]string{"error": "database error"})
-				return
-			}
-			writeJSON(w, 200, map[string]any{"favorited": true})
 		} else {
-			writeJSON(w, 500, map[string]string{"error": "database error"})
+			var exists int
+			err := db.QueryRow(`SELECT 1 FROM favorites WHERE visitor_id=? AND product_name=?`, visitor, in.ProductName).Scan(&exists)
+			if err == nil {
+				db.Exec(`DELETE FROM favorites WHERE visitor_id=? AND product_name=?`, visitor, in.ProductName)
+				writeJSON(w, 200, map[string]bool{"favorited": false})
+			} else if errors.Is(err, sql.ErrNoRows) {
+				db.Exec(`INSERT INTO favorites(visitor_id,product_name,created_at) VALUES(?,?,?)`, visitor, in.ProductName, time.Now().UTC().Format(time.RFC3339))
+				writeJSON(w, 200, map[string]bool{"favorited": true})
+			} else {
+				writeJSON(w, 500, map[string]string{"error": "database error"})
+			}
 		}
 	default:
 		w.Header().Set("Allow", "GET, POST")
@@ -362,12 +414,18 @@ func favoriteDeleteHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	visitor := ensureVisitor(w, r)
+	account, logged := currentAccount(r)
 	name := strings.TrimPrefix(r.URL.Path, "/api/favorites/")
 	if name == "" {
 		writeJSON(w, 400, map[string]string{"error": "product is required"})
 		return
 	}
-	_, err := db.Exec(`DELETE FROM favorites WHERE visitor_id=? AND product_name=?`, visitor, name)
+	var err error
+	if logged {
+		_, err = db.Exec(`DELETE FROM user_favorites WHERE user_id=? AND product_name=?`, account.ID, name)
+	} else {
+		_, err = db.Exec(`DELETE FROM favorites WHERE visitor_id=? AND product_name=?`, visitor, name)
+	}
 	if err != nil {
 		writeJSON(w, 500, map[string]string{"error": "database error"})
 		return
