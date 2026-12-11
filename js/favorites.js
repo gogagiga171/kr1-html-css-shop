@@ -79,7 +79,7 @@
             const card = document.createElement("article"); card.className = "product-card";
             card.innerHTML = `<a class="product-card__image-wrap" href="product.html?name=${encodeURIComponent(product.name)}" aria-label="Подробнее: ${escapeHtml(product.name)}"><img class="product-card__img" src="${escapeHtml(product.image)}" alt="${escapeHtml(product.alt || product.name)}" loading="lazy"></a>
                 <p class="product-card__code">ITEM / ${String(index + 1).padStart(3,"0")} — SAVED</p><h3 class="product-card__title"><a href="product.html?name=${encodeURIComponent(product.name)}">${escapeHtml(product.name)}</a></h3>
-                <p class="product-card__description">${escapeHtml(product.description)}</p><div class="product-card__bottom"><p class="product-card__price">${priceText(product.price)}</p><button class="button button--order product-card__button" type="button" data-product="${escapeHtml(product.name)}" data-price="${priceText(product.price)}" data-image="${escapeHtml(product.image)}">ЗАКАЗАТЬ <span>↗</span></button></div>`;
+                <p class="product-card__description">${escapeHtml(product.description)}</p><div class="product-card__bottom"><p class="product-card__price">${priceText(product.price)}</p><button class="button button--order product-card__button" type="button" data-cart-add="${escapeHtml(product.name)}">В КОРЗИНУ +</button></div>`;
             grid.append(card);
         });
         decorateCards(grid);

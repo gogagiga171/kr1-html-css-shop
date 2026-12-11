@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"math/big"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -182,6 +183,10 @@ func mergeVisitorFavorites(r *http.Request, userID int64) {
 	if _, err := db.Exec(`INSERT OR IGNORE INTO user_favorites(user_id,product_name,created_at) SELECT ?,product_name,created_at FROM favorites WHERE visitor_id=?`, userID, c.Value); err == nil {
 		db.Exec(`DELETE FROM favorites WHERE visitor_id=?`, c.Value)
 	}
+	db.Exec(`INSERT INTO carts(owner_key,product_name,quantity,updated_at) SELECT ?,product_name,quantity,updated_at FROM carts WHERE owner_key=? ON CONFLICT(owner_key,product_name) DO UPDATE SET quantity=MIN(99,carts.quantity+excluded.quantity)`, "u:"+strconv.FormatInt(userID, 10), "v:"+c.Value)
+	db.Exec(`DELETE FROM carts WHERE owner_key=?`, "v:"+c.Value)
+	db.Exec(`INSERT OR IGNORE INTO recently_viewed(owner_key,product_name,viewed_at) SELECT ?,product_name,viewed_at FROM recently_viewed WHERE owner_key=?`, "u:"+strconv.FormatInt(userID, 10), "v:"+c.Value)
+	db.Exec(`DELETE FROM recently_viewed WHERE owner_key=?`, "v:"+c.Value)
 }
 func profileHandler(w http.ResponseWriter, r *http.Request) {
 	a, ok := authRequired(w, r)
@@ -232,7 +237,7 @@ func profileHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		own = append(own, ownReview)
 	}
-	notifications, err := db.Query(`SELECT rr.id,rr.review_id,rr.text,rr.author,rr.created_at,r.product_name,r.text FROM review_replies rr JOIN reviews r ON r.id=rr.review_id LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE r.account_id=? AND rd.reply_id IS NULL ORDER BY rr.id DESC`, a.ID, a.ID)
+	notifications, err := db.Query(`SELECT rr.id,rr.review_id,rr.text,rr.author,rr.created_at,r.product_name,r.text,rd.read_at FROM review_replies rr JOIN reviews r ON r.id=rr.review_id LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE r.account_id=? ORDER BY rr.id DESC`, a.ID, a.ID)
 	if err != nil {
 		writeJSON(w, 500, map[string]string{"error": "db"})
 		return
@@ -242,10 +247,32 @@ func profileHandler(w http.ResponseWriter, r *http.Request) {
 	for notifications.Next() {
 		var id, reviewID int64
 		var text, author, date, product, reviewText string
-		notifications.Scan(&id, &reviewID, &text, &author, &date, &product, &reviewText)
-		notes = append(notes, map[string]any{"reply_id": id, "review_id": reviewID, "reply": text, "author": author, "date": date, "product_name": product, "review_text": reviewText})
+		var readAt sql.NullString
+		notifications.Scan(&id, &reviewID, &text, &author, &date, &product, &reviewText, &readAt)
+		notes = append(notes, map[string]any{"reply_id": id, "review_id": reviewID, "reply": text, "author": author, "date": date, "product_name": product, "review_text": reviewText, "read": readAt.Valid})
 	}
-	writeJSON(w, 200, map[string]any{"account": a, "reviews": own, "notifications": notes, "unread_count": len(notes)})
+	favNotesRows, _ := db.Query(`SELECT id,product_name,kind,message,created_at,read_at FROM profile_notifications WHERE user_id=? ORDER BY created_at DESC`, a.ID)
+	favNotes := []map[string]any{}
+	if favNotesRows != nil {
+		for favNotesRows.Next() {
+			var id int64
+			var product, kind, message, date string
+			var readAt sql.NullString
+			if favNotesRows.Scan(&id, &product, &kind, &message, &date, &readAt) == nil {
+				favNotes = append(favNotes, map[string]any{"id": id, "product_name": product, "kind": kind, "message": message, "date": date, "read": readAt.Valid})
+			}
+		}
+		favNotesRows.Close()
+	}
+	unreadReplies := 0
+	for _, note := range notes {
+		if read, ok := note["read"].(bool); ok && !read {
+			unreadReplies++
+		}
+	}
+	var unreadFavorites int
+	_ = db.QueryRow(`SELECT COUNT(*) FROM profile_notifications WHERE user_id=? AND read_at IS NULL`, a.ID).Scan(&unreadFavorites)
+	writeJSON(w, 200, map[string]any{"account": a, "reviews": own, "notifications": notes, "favorite_notifications": favNotes, "unread_count": unreadReplies + unreadFavorites})
 }
 func spinHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -260,8 +287,8 @@ func spinHandler(w http.ResponseWriter, r *http.Request) {
 	db.QueryRow(`SELECT last_spin_at FROM wheel_spins WHERE user_id=?`, a.ID).Scan(&last)
 	if last.Valid {
 		t, e := time.Parse(time.RFC3339, last.String)
-		if e == nil && time.Now().Before(t.Add(5*time.Second)) {
-			writeJSON(w, 429, map[string]any{"error": "wheel cooldown", "available_at": t.Add(5 * time.Second).Format(time.RFC3339)})
+		if e == nil && time.Now().Before(t.Add(24*time.Hour)) {
+			writeJSON(w, 429, map[string]any{"error": "wheel cooldown", "available_at": t.Add(24 * time.Hour).Format(time.RFC3339)})
 			return
 		}
 	}
@@ -305,7 +332,7 @@ func spinHandler(w http.ResponseWriter, r *http.Request) {
 	if p.kind == "discount" {
 		a.ActiveDiscount = p.value
 	}
-	writeJSON(w, 200, map[string]any{"prize": p.label, "prize_index": int(n.Int64()), "kind": p.kind, "value": p.value, "account": a, "available_at": time.Now().UTC().Add(5 * time.Second).Format(time.RFC3339)})
+	writeJSON(w, 200, map[string]any{"prize": p.label, "prize_index": int(n.Int64()), "kind": p.kind, "value": p.value, "account": a, "available_at": time.Now().UTC().Add(24 * time.Hour).Format(time.RFC3339)})
 }
 func replyHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

@@ -110,10 +110,7 @@
                 </ul>
             </nav>
 
-            <a class="header-cta" href="catalog.html">
-                ВЫБРАТЬ ТОВАР
-                <span>↗</span>
-            </a>
+            <a class="header-account header-cart" href="cart.html" aria-label="Корзина"><span class="header-cart__icon" aria-hidden="true">🛒</span><span class="header-cart__label">КОРЗИНА</span><span class="header-cart__count" data-cart-count hidden>0</span></a>
 
             <a class="header-account is-current"
                href="profile.html"
@@ -216,93 +213,51 @@
 
         <!-- Profile Content -->
         <section id="profile-content" hidden>
-
-            <!-- Profile Overview -->
-            <div class="profile-overview">
-                <div>
-                    <h2 id="profile-name"></h2>
-                    <p id="profile-email"></p>
-                </div>
-
-                <button id="logout-button"
-                        class="button button--secondary"
-                        type="button">
-                    ВЫЙТИ
-                </button>
-            </div>
-
-            <!-- Profile Stats -->
-            <div class="profile-stats">
-
-                <article class="profile-stat">
-                    <span>ТЕКУЩИЕ БОНУСЫ</span>
-                    <strong id="bonus-balance">0</strong>
-                    <small>
-                        1 бонус = 1 ₽ при оплате заказа
-                    </small>
-                </article>
-
-                <article class="profile-stat">
-                    <span>АКТИВНАЯ СКИДКА</span>
-                    <strong id="active-discount">0%</strong>
-                    <small>
-                        Скидка применится к заказу автоматически
-                    </small>
-                </article>
-
-            </div>
-
-            <!-- Fortune Wheel -->
-            <section class="fortune-section">
-
-                <h2>КОЛЕСО ФОРТУНЫ</h2>
-
-                <p>
-                    Один случайный приз. Повторная попытка будет
-                    доступна через 5 секунд (тестовый режим).
-                </p>
-
-                <div class="fortune-wheel-wrap">
-
-                    <span class="fortune-wheel-pointer"
-                          aria-hidden="true">▼</span>
-
-                    <div class="fortune-wheel" id="fortune-wheel">
-
-                        <div class="fortune-wheel__segments">
-                            <span>10%</span>
-                            <span>20%</span>
-                            <span>25%</span>
-                            <span>500 Б</span>
-                            <span>1000 Б</span>
-                            <span>2000 Б</span>
-                        </div>
-
-                        <div class="fortune-wheel__hub">
-                            IS
-                        </div>
-
+            <section class="profile-section profile-section--personal">
+                <h2>ЛИЧНАЯ ИНФОРМАЦИЯ</h2>
+                <div class="profile-overview">
+                    <div><h2 id="profile-name"></h2><p id="profile-email"></p></div>
+                    <div class="profile-overview__actions">
+                        <a class="button button--secondary" href="cart.html">МОЯ КОРЗИНА ↗</a>
+                        <button id="logout-button" class="button button--secondary" type="button">ВЫЙТИ</button>
                     </div>
                 </div>
-
-                <button id="spin-button"
-                        class="button button--primary"
-                        type="button">
-                    КРУТИТЬ ↗
-                </button>
-
-                <p id="spin-result" role="status"></p>
-                <p id="spin-cooldown" class="muted"></p>
-
             </section>
-
+            <section class="profile-bonus-layout">
+                <section class="fortune-section">
+                    <h2>КОЛЕСО ФОРТУНЫ</h2>
+                    <p>Один случайный приз. Повторная попытка будет доступна один раз в 24 часа.</p>
+                    <div class="fortune-wheel-wrap">
+                        <span class="fortune-wheel-pointer" aria-hidden="true">▼</span>
+                        <div class="fortune-wheel" id="fortune-wheel">
+                            <div class="fortune-wheel__segments"><span>10%</span><span>20%</span><span>25%</span><span>500 Б</span><span>1000 Б</span><span>2000 Б</span></div>
+                            <div class="fortune-wheel__hub">IS</div>
+                        </div>
+                    </div>
+                    <button id="spin-button" class="button button--primary" type="button">КРУТИТЬ ↗</button>
+                    <p id="spin-result" role="status"></p><p id="spin-cooldown" class="muted"></p>
+                </section>
+                <section class="profile-bonus-summary">
+                    <h2>ВАШИ ПРЕИМУЩЕСТВА</h2>
+                    <div class="profile-stats">
+                        <article class="profile-stat"><span>ТЕКУЩИЕ БОНУСЫ</span><strong id="bonus-balance">0</strong><small>1 бонус = 1 ₽ при оплате заказа</small></article>
+                        <article class="profile-stat"><span>АКТИВНАЯ СКИДКА</span><strong id="active-discount">0%</strong><small>Скидка применится к заказу автоматически</small></article>
+                    </div>
+                </section>
+            </section>
             <!-- Favorites -->
             <section class="profile-section">
 
                 <h2>ИЗБРАННЫЕ ТОВАРЫ</h2>
 
                 <div class="products-grid" id="profile-favorites"></div>
+                <h3 class="profile-subheading">СООБЩЕНИЯ ПО ИЗБРАННОМУ</h3>
+                <div id="profile-favorite-notifications" class="profile-notifications"></div>
+            </section>
 
+            <section class="profile-section">
+                <h2>НЕДАВНО ПРОСМОТРЕННЫЕ</h2>
+                <div class="products-grid" id="profile-viewed"></div>
             </section>
 
             <!-- Reviews -->

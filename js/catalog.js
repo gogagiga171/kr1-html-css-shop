@@ -26,7 +26,7 @@
             <h3 class="product-card__title"><a href="product.html?name=${encodeURIComponent(product.name)}">${product.name}</a></h3>
             <p class="product-card__description">${product.description}</p>
             <div class="product-card__bottom"><p class="product-card__price">${product.price.toLocaleString("ru-RU")} ₽</p>
-            <button class="button button--order product-card__button" type="button" data-product="${product.name}" data-price="${product.price.toLocaleString("ru-RU")} ₽" data-image="${product.image}">ЗАКАЗАТЬ ↗</button></div></article>`).join("");
+            <button class="button button--order product-card__button" type="button" data-cart-add="${product.name}">В КОРЗИНУ +</button></div></article>`).join("");
     }
     form?.addEventListener("submit", e => { e.preventDefault(); renderProducts(); });
     form?.addEventListener("reset", () => setTimeout(renderProducts));

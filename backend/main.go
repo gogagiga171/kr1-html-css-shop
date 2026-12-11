@@ -91,6 +91,12 @@ func main() {
 	mux.HandleFunc("/api/reviews", reviewsHandler)
 	mux.HandleFunc("/api/favorites", favoritesHandler)
 	mux.HandleFunc("/api/favorites/", favoriteDeleteHandler)
+	mux.HandleFunc("/api/cart", cartHandler)
+	mux.HandleFunc("/api/cart/checkout", cartCheckoutHandler)
+	mux.HandleFunc("/api/cart/", cartItemHandler)
+	mux.HandleFunc("/api/viewed", viewedHandler)
+	mux.HandleFunc("/api/profile/seen", markProfileSeenHandler)
+	mux.HandleFunc("/api/notifications/count", notificationCountHandler)
 	registerAuthRoutes(mux)
 	mux.Handle("/", staticHandler(webDir))
 
@@ -124,6 +130,12 @@ func migrateAndSeed() error {
 		`CREATE TABLE IF NOT EXISTS review_replies (id INTEGER PRIMARY KEY AUTOINCREMENT, review_id INTEGER NOT NULL REFERENCES reviews(id) ON DELETE CASCADE, account_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, author TEXT NOT NULL, text TEXT NOT NULL, created_at TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS reply_reads (reply_id INTEGER NOT NULL REFERENCES review_replies(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, read_at TEXT NOT NULL, PRIMARY KEY(reply_id,user_id))`,
 		`CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER REFERENCES users(id) ON DELETE SET NULL, product_name TEXT NOT NULL, customer_name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL, comment TEXT, price INTEGER NOT NULL, discount INTEGER NOT NULL, bonus_spent INTEGER NOT NULL, total INTEGER NOT NULL, created_at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS carts (owner_key TEXT NOT NULL, product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE, quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 99), updated_at TEXT NOT NULL, PRIMARY KEY(owner_key,product_name))`,
+		`CREATE TABLE IF NOT EXISTS recently_viewed (owner_key TEXT NOT NULL, product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE, viewed_at TEXT NOT NULL, PRIMARY KEY(owner_key,product_name))`,
+		`CREATE TABLE IF NOT EXISTS profile_notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE, kind TEXT NOT NULL, message TEXT NOT NULL, created_at TEXT NOT NULL, read_at TEXT, UNIQUE(user_id,product_name,kind))`,
+		`CREATE TABLE IF NOT EXISTS product_price_snapshots (product_name TEXT PRIMARY KEY REFERENCES products(name) ON DELETE CASCADE, price INTEGER NOT NULL, updated_at TEXT NOT NULL)`,
+		`CREATE INDEX IF NOT EXISTS idx_cart_owner ON carts(owner_key)`,
+		`CREATE INDEX IF NOT EXISTS idx_viewed_owner ON recently_viewed(owner_key,viewed_at DESC)`,
 	}
 	for _, q := range schema {
 		if _, err := db.Exec(q); err != nil {
@@ -230,6 +242,9 @@ func productsHandler(w http.ResponseWriter, r *http.Request) {
 	if err := rows.Err(); err != nil {
 		writeJSON(w, 500, map[string]string{"error": "database error"})
 		return
+	}
+	for _, p := range out {
+		syncProductPrice(p)
 	}
 	writeJSON(w, 200, out)
 }
@@ -432,3 +447,23 @@ func favoriteDeleteHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, 200, map[string]bool{"removed": true})
 }
+
+func syncProductPrice(p Product) {
+	var old int
+	err := db.QueryRow(`SELECT price FROM product_price_snapshots WHERE product_name=?`, p.Name).Scan(&old)
+	now := time.Now().UTC().Format(time.RFC3339)
+	if errors.Is(err, sql.ErrNoRows) {
+		_, _ = db.Exec(`INSERT OR IGNORE INTO product_price_snapshots(product_name,price,updated_at) VALUES(?,?,?)`, p.Name, p.Price, now)
+		return
+	}
+	if err != nil || old == p.Price {
+		return
+	}
+	if p.Price < old {
+		message := fmt.Sprintf("Цена снизилась с %s до %s.", formatRub(old), formatRub(p.Price))
+		kind := fmt.Sprintf("price-drop-%d", p.Price)
+		_, _ = db.Exec(`INSERT OR IGNORE INTO profile_notifications(user_id,product_name,kind,message,created_at) SELECT f.user_id,?,?,?,? FROM user_favorites f WHERE f.product_name=?`, p.Name, kind, message, now, p.Name)
+	}
+	_, _ = db.Exec(`UPDATE product_price_snapshots SET price=?,updated_at=? WHERE product_name=?`, p.Price, now, p.Name)
+}
+func formatRub(v int) string { return fmt.Sprintf("%d ₽", v) }

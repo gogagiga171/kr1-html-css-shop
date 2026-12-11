@@ -1,0 +1,174 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#171a1b"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet"><script>try{document.documentElement.dataset.theme=localStorage.getItem("instrumental-theme")==="light"?"light":"dark"}catch{}</script><link rel="stylesheet" href="css/style.css"><title>Корзина — INSTRUMENTAL</title><script defer src="js/theme.js"></script><script defer src="js/account-header.js"></script><script defer src="js/cart.js"></script><script defer src="js/to-top.js"></script></head><body><div class="topbar" id="topbar">
+<span>
+    МАСТЕРСКАЯ НАЧИНАЕТСЯ С ПРАВИЛЬНОГО ИНСТРУМЕНТА
+   </span>
+</div>
+<header class="site-header" id="top">
+<div class="container site-header__inner">
+<a class="site-logo" href="index.html">
+<span class="site-logo__word">
+      IS
+      <span class="site-logo__accent">
+       TRUE
+      </span>
+      MENTAL
+     </span>
+</a>
+<nav aria-label="Основная навигация" class="site-nav">
+<ul class="site-nav__list">
+<li>
+<a class="site-nav__link" href="index.html">
+        Главная
+       </a>
+</li>
+<li class="site-nav__item--dropdown">
+<a class="site-nav__link site-nav__link--active" href="catalog.html">
+        Каталог
+        <span class="dropdown-arrow">
+         ▾
+        </span>
+</a>
+<ul class="dropdown-menu">
+<li>
+<a href="catalog.html?category=power">
+          Электроинструменты
+         </a>
+</li>
+<li>
+<a href="catalog.html?category=hand">
+          Ручные инструменты
+         </a>
+</li>
+<li>
+<a href="catalog.html?category=equipment">
+          Оборудование
+         </a>
+</li>
+<li>
+<a href="catalog.html?category=accessories">
+          Аксессуары
+         </a>
+</li>
+<li>
+<a href="catalog.html">
+          Все товары
+         </a>
+</li>
+</ul>
+</li>
+<li>
+<a class="site-nav__link" href="about.html">
+        О нас
+       </a>
+</li>
+<li>
+<a class="site-nav__link" href="contacts.html">
+        Контакты
+       </a>
+</li>
+</ul>
+</nav>
+<a class="header-account" href="profile.html" aria-label="Профиль"><span class="header-account__icon">♙</span><span class="header-account__label">ПРОФИЛЬ</span><span class="header-notifications" data-account-notifications hidden>0</span></a>
+</div>
+</header>
+<main class="container page-main">
+<nav aria-label="Хлебные крошки" class="breadcrumbs"><a href="index.html">Главная</a><span>/</span><span>Корзина</span></nav>
+<section class="page-intro"><p class="eyebrow">INSTRUMENTAL / YOUR CART</p><h1>ВАША<br><span>КОРЗИНА</span></h1><p>Проверьте выбранные инструменты и оформите заявку одним заказом.</p></section>
+<section class="cart-layout"><div class="cart-items" id="cart-items"><p class="muted">Загрузка корзины…</p></div><aside class="cart-summary"><h2>ИТОГО</h2><p><span>Товаров</span><strong id="cart-count">0</strong></p><p><span>Сумма</span><strong id="cart-total">0 ₽</strong></p><a class="button button--secondary" href="catalog.html">ПРОДОЛЖИТЬ ПОКУПКИ</a></aside></section>
+<section class="cart-checkout"><h2>ОФОРМЛЕНИЕ ЗАЯВКИ</h2><form id="cart-checkout-form"><div class="cart-form-grid"><label>ИМЯ<input name="name" required autocomplete="name"></label><label>E-MAIL<input name="email" type="email" required autocomplete="email"></label><label>ТЕЛЕФОН<input name="phone" required autocomplete="tel"></label><label class="cart-comment">КОММЕНТАРИЙ<textarea name="comment" rows="3"></textarea></label></div><label class="cart-bonuses"><input type="checkbox" name="use_bonuses"> Использовать доступные бонусы (для авторизованных пользователей)</label><button class="button button--primary" type="submit">ОФОРМИТЬ ЗАЯВКУ ↗</button><p id="cart-message" role="status"></p></form></section>
+</main><footer class="site-footer">
+<div class="container">
+<div class="site-footer__main">
+<div class="site-footer__brand">
+<a aria-label="INSTRUMENTAL — на главную" class="site-logo" href="index.html">
+<span class="site-logo__word">
+        IS
+        <span class="site-logo__accent">
+         TRUE
+        </span>
+        MENTAL
+       </span>
+</a>
+<p class="site-footer__about">
+       ИНСТРУМЕНТЫ И ОБОРУДОВАНИЕ
+       <br/>
+       ДЛЯ ПРОФЕССИОНАЛЬНОЙ РАБОТЫ.
+      </p>
+</div>
+<div class="site-footer__column">
+<h3>
+       НАВИГАЦИЯ
+      </h3>
+<a href="index.html">
+       Главная
+      </a>
+<a href="catalog.html">
+       Каталог
+      </a>
+<a href="about.html">
+       О нас
+      </a>
+<a href="contacts.html">
+       Контакты
+      </a>
+</div>
+<div class="site-footer__column site-footer__contacts">
+<h3>
+       МЫ НА СВЯЗИ
+      </h3>
+<div class="footer-contact">
+<img alt="" aria-hidden="true" src="assets/address.svg"/>
+<div class="footer-contact__text">
+<strong>
+         Адрес:
+        </strong>
+<a href="https://yandex.ru/maps/21621/reutov/house/nosovikhinskoye_shosse_9/Z04YfgFgS0IOQFtvfXt1dHlrYQ==/?indoorLevel=1&amp;ll=37.861182%2C55.745521&amp;z=17.49" rel="noopener noreferrer" target="_blank">
+         Москва, Носовихинское шоссе, 9
+        </a>
+</div>
+</div>
+<div class="footer-contact">
+<img alt="" aria-hidden="true" src="assets/phone.svg"/>
+<div class="footer-contact__text">
+<strong>
+         Телефон:
+        </strong>
+<a href="tel:+79296017300">
+         +7 929 601-73-00
+        </a>
+</div>
+</div>
+<div class="footer-contact">
+<img alt="" aria-hidden="true" src="assets/clock.svg"/>
+<div class="footer-contact__text">
+<strong>
+         Время работы:
+        </strong>
+<span>
+         Пн–Пт, 09:00–18:00
+        </span>
+</div>
+</div>
+<div class="footer-contact">
+<img alt="" aria-hidden="true" src="assets/email.svg"/>
+<div class="footer-contact__text">
+<strong>
+         Почта:
+        </strong>
+<a href="mailto:vasya.simple@gmail.com">
+         vasya.simple@gmail.com
+        </a>
+</div>
+</div>
+</div>
+</div>
+<div class="site-footer__bottom">
+<span>
+      © 2026 INSTRUEMENTAL. ВСЕ ПРАВА ЗАЩИЩЕНЫ.
+     </span>
+<a href="#topbar">
+      НАВЕРХ
+     </a>
+</div>
+</div>
+</footer><a class="to-top" href="#top" aria-label="Наверх">↑</a></body></html>

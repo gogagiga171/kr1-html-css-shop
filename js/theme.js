@@ -30,25 +30,34 @@
 
     function addHeaderControls() {
         const header = document.querySelector(".site-header__inner");
-        if (!header || header.querySelector(".header-tools")) return;
+        if (!header) return;
 
-        const tools = document.createElement("div");
-        tools.className = "header-tools";
-        tools.innerHTML = `
-            <a class="header-favorites" href="favorites.html" aria-label="Избранное">
-                <span class="header-favorites__heart" aria-hidden="true">♡</span>
-                <span class="header-favorites__label">ИЗБРАННОЕ</span>
-                <b class="favorites-count" data-favorites-count hidden>0</b>
-            </a>
-            <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">
-                <span class="theme-toggle__symbol" aria-hidden="true">☀</span>
-                <span class="theme-toggle__label">СВЕТЛАЯ</span>
-            </button>
-        `;
-        const cta = header.querySelector(".header-cta");
-        if (cta) header.insertBefore(tools, cta);
-        else header.append(tools);
+        let tools = header.querySelector(".header-tools");
+        if (!tools) {
+            tools = document.createElement("div");
+            tools.className = "header-tools";
+            tools.innerHTML = `
+                <a class="header-favorites" href="favorites.html" aria-label="Избранное">
+                    <span class="header-favorites__heart" aria-hidden="true">♡</span>
+                    <span class="header-favorites__label">ИЗБРАННОЕ</span>
+                    <b class="favorites-count" data-favorites-count hidden>0</b>
+                </a>`;
+            const cart = header.querySelector(".header-cart");
+            const account = header.querySelector(".header-account");
+            header.insertBefore(tools, cart || account || null);
+        }
 
+        let toggle = header.querySelector("[data-theme-toggle]");
+        if (!toggle) {
+            toggle = document.createElement("button");
+            toggle.className = "theme-toggle";
+            toggle.type = "button";
+            toggle.dataset.themeToggle = "";
+            toggle.innerHTML = '<span class="theme-toggle__symbol" aria-hidden="true">☀</span>';
+        }
+        const account = header.querySelector(".header-account");
+        if (account) account.insertAdjacentElement("afterend", toggle);
+        else header.append(toggle);
         applyTheme(getTheme());
     }
 

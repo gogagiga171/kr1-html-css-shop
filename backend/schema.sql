@@ -84,3 +84,37 @@ CREATE TABLE IF NOT EXISTS orders (
   created_at TEXT NOT NULL
 );
 -- On upgraded databases, main.go adds nullable reviews.account_id with ALTER TABLE.
+
+-- Cart, recently viewed products and persistent favorite-price notifications
+CREATE TABLE IF NOT EXISTS carts (
+  owner_key TEXT NOT NULL,
+  product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE,
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity BETWEEN 1 AND 99),
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY(owner_key, product_name)
+);
+CREATE INDEX IF NOT EXISTS idx_cart_owner ON carts(owner_key);
+
+CREATE TABLE IF NOT EXISTS recently_viewed (
+  owner_key TEXT NOT NULL,
+  product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE,
+  viewed_at TEXT NOT NULL,
+  PRIMARY KEY(owner_key, product_name)
+);
+CREATE INDEX IF NOT EXISTS idx_viewed_owner ON recently_viewed(owner_key, viewed_at DESC);
+
+CREATE TABLE IF NOT EXISTS profile_notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_name TEXT NOT NULL REFERENCES products(name) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  message TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  read_at TEXT,
+  UNIQUE(user_id, product_name, kind)
+);
+CREATE TABLE IF NOT EXISTS product_price_snapshots (
+  product_name TEXT PRIMARY KEY REFERENCES products(name) ON DELETE CASCADE,
+  price INTEGER NOT NULL,
+  updated_at TEXT NOT NULL
+);

@@ -25,6 +25,9 @@ Open http://localhost:8080. The backend creates `data/instrumental.db` on first 
 - `GET /api/profile` — account details, bonuses, favorites, own reviews and unread reply notifications
 - `POST /api/wheel/spin` — random wheel prize; one spin per 24 hours
 - `GET/POST /api/favorites`, `DELETE /api/favorites/<product>` — favorites for guest visitors or signed-in accounts
+- `GET/POST /api/cart`, `PUT/DELETE /api/cart/<product>`, `POST /api/cart/checkout` — persistent cart and multi-item order
+- `GET/POST /api/viewed` — recently viewed products
+- `GET /api/notifications/count`, `POST /api/profile/seen` — notification count and mark-as-seen
 - `POST /api/orders` — save order request; apply account discount and optionally redeem bonuses
 
 Accounts are password-hashed with PBKDF2-HMAC-SHA256 and use HttpOnly session cookies. Signing in or registering merges guest favorites into the account. Bonus rewards add to the account balance; discount rewards are stored as an active account discount and applied to the next order. Bonus points are deducted at order submission.

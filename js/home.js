@@ -11,7 +11,7 @@
             <h3 class="product-card__title"><a href="product.html?name=${encodeURIComponent(product.name)}">${product.name}</a></h3>
             <p class="product-card__description">${product.description}</p>
             <div class="product-card__bottom"><p class="product-card__price">${formatPrice(product.price)}</p>
-                <button class="button button--order product-card__button" type="button" data-product="${product.name}" data-price="${formatPrice(product.price)}" data-image="${product.image}">ЗАКАЗАТЬ <span>↗</span></button>
+                <button class="button button--order product-card__button" type="button" data-cart-add="${product.name}">В КОРЗИНУ +</button>
             </div>
         </article>`).join("");
 })();
