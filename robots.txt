@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /favorites.html
+Disallow: /admin.html
 
 # Add Sitemap directive after publishing the site on its permanent domain.

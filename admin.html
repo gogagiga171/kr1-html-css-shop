@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Панель администратора — INSTRUMENTAL</title>
+    <link rel="icon" type="image/svg+xml" href="assets/screw.svg" />
+    <link rel="stylesheet" href="assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/shop.css" />
+    <script defer src="js/theme.js"></script>
+    <script defer src="js/shop-ui.js"></script>
+    <script defer src="js/admin.js"></script>
+  </head>
+  <body>
+    <header class="admin-header">
+      <div class="container">
+        <a class="site-logo" href="index.html"
+          ><span class="site-logo__word"
+            >IS<span class="site-logo__accent">TRUE</span>MENTAL</span
+          ></a
+        >
+        <a class="text-link" href="index.html">← В магазин</a>
+      </div>
+    </header>
+    <main class="container admin-main">
+      <div class="admin-heading">
+        <h1>Панель администратора</h1>
+        <button
+          class="button button--secondary"
+          type="button"
+          id="admin-logout"
+          hidden
+        >
+          Выйти
+        </button>
+      </div>
+      <p class="admin-status" id="admin-status" role="status">
+        Проверяем вход…
+      </p>
+      <form class="admin-surface admin-login" id="admin-login" hidden>
+        <h2>Вход</h2>
+        <label
+          >Логин<input name="login" autocomplete="username" required
+        /></label>
+        <label
+          >Пароль<input
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            maxlength="256"
+            required
+        /></label>
+        <button class="button button--primary" type="submit">Войти</button>
+      </form>
+      <div id="admin-workspace" hidden>
+        <nav class="admin-nav" aria-label="Разделы панели">
+          <button
+            class="button button--secondary"
+            type="button"
+            data-section="products"
+            aria-controls="admin-products"
+            aria-pressed="true"
+          >
+            Товары
+          </button>
+          <button
+            class="button button--secondary"
+            type="button"
+            data-section="comments"
+            aria-controls="admin-comments"
+            aria-pressed="false"
+          >
+            Комментарии
+          </button>
+          <button
+            class="button button--secondary"
+            type="button"
+            data-section="tickets"
+            aria-controls="admin-tickets"
+            aria-pressed="false"
+          >
+            Заявки из чата
+          </button>
+          <button
+            class="button button--secondary admin-refresh"
+            type="button"
+            id="admin-refresh"
+          >
+            Обновить
+          </button>
+        </nav>
+
+        <section id="admin-products" class="admin-grid" aria-label="Товары">
+          <div class="admin-surface">
+            <div class="admin-subheading">
+              <h2>Каталог</h2>
+              <button
+                type="button"
+                class="button button--secondary"
+                id="product-new"
+              >
+                Добавить товар
+              </button>
+            </div>
+            <div class="admin-list" id="product-list"></div>
+          </div>
+          <form class="admin-surface admin-editor" id="product-editor">
+            <h2 id="product-editor-title">Новый товар</h2>
+            <label
+              >Название<input name="name" maxlength="120" required
+            /></label>
+            <div class="admin-form-row">
+              <label
+                >Категория
+                <select name="category" required>
+                  <option value="power">Электроинструменты</option>
+                  <option value="hand">Ручные инструменты</option>
+                  <option value="equipment">Оборудование</option>
+                  <option value="accessories">Аксессуары</option>
+                </select>
+              </label>
+              <label
+                >Цена, ₽<input
+                  name="price"
+                  type="number"
+                  step="1"
+                  min="0"
+                  max="100000000"
+                  required
+              /></label>
+            </div>
+            <label
+              >Описание<textarea
+                name="description"
+                rows="4"
+                maxlength="2000"
+                required
+              ></textarea>
+            </label>
+            <label
+              >Изображение<input
+                name="image"
+                maxlength="2048"
+                placeholder="/assets/products/… или https://…"
+            /></label>
+            <label
+              >Альтернативный текст изображения<input
+                name="alt"
+                maxlength="150"
+            /></label>
+            <div class="admin-flags">
+              <label><input name="popular" type="checkbox" />Популярное</label>
+              <label><input name="isNew" type="checkbox" />Новинка</label>
+            </div>
+            <div class="admin-actions">
+              <button class="button button--primary" type="submit">
+                Сохранить
+              </button>
+              <button
+                class="button button--secondary"
+                type="button"
+                id="product-delete"
+                hidden
+              >
+                Удалить товар
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section
+          id="admin-comments"
+          class="admin-surface"
+          aria-labelledby="admin-comments-title"
+          hidden
+        >
+          <h2 id="admin-comments-title">Комментарии к товарам</h2>
+          <div class="admin-list admin-list--comments" id="comment-list"></div>
+        </section>
+
+        <section
+          id="admin-tickets"
+          class="admin-grid"
+          aria-label="Заявки из чата"
+          hidden
+        >
+          <div class="admin-surface">
+            <h2>Заявки из чата</h2>
+            <div class="admin-list" id="ticket-list"></div>
+          </div>
+          <div class="admin-surface">
+            <h2 id="ticket-title">Переписка</h2>
+            <p id="ticket-placeholder" class="muted">
+              Выберите заявку, чтобы прочитать сообщения и ответить.
+            </p>
+            <ul
+              class="support-messages admin-messages"
+              id="ticket-messages"
+              aria-label="Переписка"
+              hidden
+            ></ul>
+            <form id="ticket-reply" class="admin-editor" hidden>
+              <label
+                >Ответ<textarea
+                  name="text"
+                  rows="3"
+                  maxlength="2000"
+                  required
+                ></textarea>
+              </label>
+              <button class="button button--primary" type="submit">
+                Отправить ответ
+              </button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

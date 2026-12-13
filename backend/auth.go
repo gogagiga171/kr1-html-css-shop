@@ -203,7 +203,7 @@ func profileHandler(w http.ResponseWriter, r *http.Request) {
 		product, text, date string
 		rating              int
 	}
-	reviews, err := db.Query(`SELECT id,product_name,text,rating,created_at FROM reviews WHERE account_id=? ORDER BY id DESC`, a.ID)
+	reviews, err := db.Query(`SELECT id,product_name,text,rating,created_at FROM reviews WHERE account_id=? AND hidden=0 ORDER BY id DESC`, a.ID)
 	if err != nil {
 		writeJSON(w, 500, map[string]string{"error": "db"})
 		return
@@ -228,7 +228,7 @@ func profileHandler(w http.ResponseWriter, r *http.Request) {
 	for _, row := range collected {
 		var unreadCount int
 		var firstUnread sql.NullInt64
-		if err := db.QueryRow(`SELECT COUNT(*),MIN(rr.id) FROM review_replies rr LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE rr.review_id=? AND rd.reply_id IS NULL`, a.ID, row.id).Scan(&unreadCount, &firstUnread); err != nil {
+		if err := db.QueryRow(`SELECT COUNT(*),MIN(rr.id) FROM review_replies rr LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE rr.review_id=? AND rr.hidden=0 AND rd.reply_id IS NULL`, a.ID, row.id).Scan(&unreadCount, &firstUnread); err != nil {
 			unreadCount = 0
 		}
 		ownReview := map[string]any{"id": row.id, "product_name": row.product, "text": row.text, "rating": row.rating, "date": row.date, "unread_count": unreadCount}
@@ -237,7 +237,7 @@ func profileHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		own = append(own, ownReview)
 	}
-	notifications, err := db.Query(`SELECT rr.id,rr.review_id,rr.text,rr.author,rr.created_at,r.product_name,r.text,rd.read_at FROM review_replies rr JOIN reviews r ON r.id=rr.review_id LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE r.account_id=? ORDER BY rr.id DESC`, a.ID, a.ID)
+	notifications, err := db.Query(`SELECT rr.id,rr.review_id,rr.text,rr.author,rr.created_at,r.product_name,r.text,rd.read_at FROM review_replies rr JOIN reviews r ON r.id=rr.review_id LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE r.account_id=? AND r.hidden=0 AND rr.hidden=0 ORDER BY rr.id DESC`, a.ID, a.ID)
 	if err != nil {
 		writeJSON(w, 500, map[string]string{"error": "db"})
 		return
@@ -357,9 +357,13 @@ func replyHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
-	res, e := db.Exec(`INSERT INTO review_replies(review_id,account_id,author,text,created_at) VALUES(?,?,?,?,?)`, in.ReviewID, a.ID, a.Name, in.Text, now)
+	res, e := db.Exec(`INSERT INTO review_replies(review_id,account_id,author,text,created_at) SELECT id,?,?,?,? FROM reviews WHERE id=? AND hidden=0`, a.ID, a.Name, in.Text, now, in.ReviewID)
 	if e != nil {
 		writeJSON(w, 404, map[string]string{"error": "review not found"})
+		return
+	}
+	if count, _ := res.RowsAffected(); count == 0 {
+		apiError(w, http.StatusNotFound, "Отзыв не найден.")
 		return
 	}
 	id, _ := res.LastInsertId()
@@ -381,7 +385,7 @@ func readReplyHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "invalid reply_id"})
 		return
 	}
-	_, e := db.Exec(`INSERT OR IGNORE INTO reply_reads(reply_id,user_id,read_at) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM review_replies rr JOIN reviews rv ON rv.id=rr.review_id WHERE rr.id=? AND rv.account_id=?)`, in.ReplyID, a.ID, time.Now().UTC().Format(time.RFC3339), in.ReplyID, a.ID)
+	_, e := db.Exec(`INSERT OR IGNORE INTO reply_reads(reply_id,user_id,read_at) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM review_replies rr JOIN reviews rv ON rv.id=rr.review_id WHERE rr.id=? AND rv.account_id=? AND rv.hidden=0 AND rr.hidden=0)`, in.ReplyID, a.ID, time.Now().UTC().Format(time.RFC3339), in.ReplyID, a.ID)
 	if e != nil {
 		writeJSON(w, 500, map[string]string{"error": "db"})
 		return
@@ -390,7 +394,8 @@ func readReplyHandler(w http.ResponseWriter, r *http.Request) {
 }
 func ordersHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", 405)
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 	var in struct {
@@ -402,71 +407,67 @@ func ordersHandler(w http.ResponseWriter, r *http.Request) {
 		UseBonuses  bool   `json:"use_bonuses"`
 	}
 	if decodeJSON(w, r, &in) != nil {
-		writeJSON(w, 400, map[string]string{"error": "invalid JSON"})
+		apiError(w, http.StatusBadRequest, "Проверьте данные заказа.")
 		return
 	}
 	in.ProductName = strings.TrimSpace(in.ProductName)
 	in.Name = strings.TrimSpace(in.Name)
 	in.Email = strings.TrimSpace(in.Email)
 	in.Phone = strings.TrimSpace(in.Phone)
-	if !validProduct(in.ProductName) || in.Name == "" || in.Email == "" || in.Phone == "" {
-		writeJSON(w, 400, map[string]string{"error": "fill required fields"})
+	if in.Name == "" || in.Email == "" || in.Phone == "" {
+		apiError(w, http.StatusBadRequest, "Заполните имя, электронную почту и телефон.")
 		return
 	}
-	var price int
-	db.QueryRow(`SELECT price FROM products WHERE name=?`, in.ProductName).Scan(&price)
+
 	a, logged := currentAccount(r)
-	discount := 0
+	tx, err := db.BeginTx(r.Context(), nil)
+	if err != nil {
+		databaseError(w, err)
+		return
+	}
+	defer tx.Rollback()
+
+	var price int
+	err = tx.QueryRow(`SELECT price FROM products WHERE name=?`, in.ProductName).Scan(&price)
+	if err == sql.ErrNoRows {
+		apiError(w, http.StatusBadRequest, "Товар не найден.")
+		return
+	}
+	if err != nil {
+		databaseError(w, err)
+		return
+	}
+	var userID any
+	var balance, discount int
 	if logged {
-		discount = a.ActiveDiscount
+		userID = a.ID
+		if err := tx.QueryRow(`SELECT bonus_balance,active_discount FROM users WHERE id=?`, a.ID).Scan(&balance, &discount); err != nil {
+			databaseError(w, err)
+			return
+		}
 	}
 	subtotal := price - price*discount/100
 	spent := 0
-	if logged && in.UseBonuses && a.BonusBalance > 0 {
-		spent = a.BonusBalance
-		if spent > subtotal {
-			spent = subtotal
-		}
+	if in.UseBonuses {
+		spent = min(max(0, balance), subtotal)
 	}
 	total := subtotal - spent
-	tx, txErr := db.Begin()
-	if txErr != nil {
-		writeJSON(w, 500, map[string]string{"error": "db"})
-		return
-	}
-	if logged && spent > 0 {
-		if _, txErr = tx.Exec(`UPDATE users SET bonus_balance=bonus_balance-? WHERE id=? AND bonus_balance>=?`, spent, a.ID, spent); txErr != nil {
-			tx.Rollback()
-			writeJSON(w, 500, map[string]string{"error": "bonus payment failed"})
+	if logged && (spent > 0 || discount > 0) {
+		if _, err := tx.Exec(`UPDATE users SET bonus_balance=bonus_balance-?,active_discount=0 WHERE id=?`, spent, a.ID); err != nil {
+			databaseError(w, err)
 			return
 		}
 	}
-	if logged && discount > 0 {
-		if _, txErr = tx.Exec(`UPDATE users SET active_discount=0 WHERE id=?`, a.ID); txErr != nil {
-			tx.Rollback()
-			writeJSON(w, 500, map[string]string{"error": "db"})
-			return
-		}
-	}
-	var userID any
-	if logged {
-		userID = a.ID
-	}
-	_, txErr = tx.Exec(`INSERT INTO orders(user_id,product_name,customer_name,email,phone,comment,price,discount,bonus_spent,total,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, userID, in.ProductName, in.Name, in.Email, in.Phone, in.Comment, price, discount, spent, total, time.Now().UTC().Format(time.RFC3339))
-	if txErr != nil {
-		tx.Rollback()
-		writeJSON(w, 500, map[string]string{"error": "could not save order"})
+	_, err = tx.Exec(`INSERT INTO orders(user_id,product_name,customer_name,email,phone,comment,price,discount,bonus_spent,total,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+		userID, in.ProductName, in.Name, in.Email, in.Phone, in.Comment, price, discount, spent, total, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		databaseError(w, err)
 		return
 	}
-	if txErr = tx.Commit(); txErr != nil {
-		writeJSON(w, 500, map[string]string{"error": "could not save order"})
+	if err := tx.Commit(); err != nil {
+		databaseError(w, err)
 		return
 	}
-	if logged {
-		a.BonusBalance -= spent
-		if discount > 0 {
-			a.ActiveDiscount = 0
-		}
-	}
-	writeJSON(w, 201, map[string]any{"accepted": true, "price": price, "discount": discount, "bonus_spent": spent, "total": total, "bonus_balance": a.BonusBalance})
+	writeJSON(w, http.StatusCreated, map[string]any{"accepted": true, "price": price, "discount": discount, "bonus_spent": spent,
+		"total": total, "bonus_balance": balance - spent})
 }

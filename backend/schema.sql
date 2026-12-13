@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS reviews (
   text TEXT NOT NULL,
   rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
   created_at TEXT NOT NULL,
-  account_id INTEGER REFERENCES users(id)
+  account_id INTEGER REFERENCES users(id),
+  hidden INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS favorites (
   visitor_id TEXT NOT NULL,
@@ -61,13 +62,22 @@ CREATE TABLE IF NOT EXISTS review_replies (
   account_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   author TEXT NOT NULL,
   text TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS reply_reads (
   reply_id INTEGER NOT NULL REFERENCES review_replies(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   read_at TEXT NOT NULL,
   PRIMARY KEY(reply_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS cart_checkouts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  delivery_method TEXT NOT NULL CHECK(delivery_method IN ('pickup', 'standard', 'priority')),
+  delivery_fee INTEGER NOT NULL CHECK(delivery_fee >= 0),
+  delivery_address TEXT NOT NULL,
+  total INTEGER NOT NULL CHECK(total >= 0),
+  created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,9 +91,9 @@ CREATE TABLE IF NOT EXISTS orders (
   discount INTEGER NOT NULL,
   bonus_spent INTEGER NOT NULL,
   total INTEGER NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  checkout_id INTEGER REFERENCES cart_checkouts(id)
 );
--- On upgraded databases, main.go adds nullable reviews.account_id with ALTER TABLE.
 
 -- Cart, recently viewed products and persistent favorite-price notifications
 CREATE TABLE IF NOT EXISTS carts (
@@ -118,3 +128,21 @@ CREATE TABLE IF NOT EXISTS product_price_snapshots (
   price INTEGER NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS shop_migrations (
+  name TEXT PRIMARY KEY
+);
+
+CREATE TABLE IF NOT EXISTS support_tickets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_key TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_messages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ticket_id INTEGER NOT NULL REFERENCES support_tickets(id) ON DELETE CASCADE,
+  sender TEXT NOT NULL CHECK(sender IN ('visitor', 'staff')),
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_support_ticket ON support_messages(ticket_id, id);

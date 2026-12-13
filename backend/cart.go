@@ -3,10 +3,10 @@ package main
 import (
 	"database/sql"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 func ownerKey(w http.ResponseWriter, r *http.Request) string {
@@ -15,109 +15,173 @@ func ownerKey(w http.ResponseWriter, r *http.Request) string {
 	}
 	return "v:" + ensureVisitor(w, r)
 }
+
+type deliveryOption struct {
+	Method string `json:"method"`
+	Label  string `json:"label"`
+	Fee    int    `json:"fee"`
+}
+
+var deliveryOptions = []deliveryOption{
+	{Method: "pickup", Label: "Самовывоз", Fee: 0},
+	{Method: "standard", Label: "Обычная доставка", Fee: 490},
+	{Method: "priority", Label: "Приоритетная доставка", Fee: 990},
+}
+
 func cartCheckoutHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", 405)
+		w.Header().Set("Allow", "POST")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	key := ownerKey(w, r)
 	var in struct {
-		Name       string `json:"name"`
-		Email      string `json:"email"`
-		Phone      string `json:"phone"`
-		Comment    string `json:"comment"`
-		UseBonuses bool   `json:"use_bonuses"`
+		Name            string `json:"name"`
+		Email           string `json:"email"`
+		Phone           string `json:"phone"`
+		Comment         string `json:"comment"`
+		UseBonuses      bool   `json:"use_bonuses"`
+		DeliveryMethod  string `json:"delivery_method"`
+		DeliveryAddress string `json:"delivery_address"`
 	}
 	if decodeJSON(w, r, &in) != nil {
-		writeJSON(w, 400, map[string]string{"error": "invalid JSON"})
+		apiError(w, http.StatusBadRequest, "Проверьте данные заказа.")
 		return
 	}
 	in.Name = strings.TrimSpace(in.Name)
 	in.Email = strings.TrimSpace(in.Email)
 	in.Phone = strings.TrimSpace(in.Phone)
+	in.DeliveryAddress = strings.TrimSpace(in.DeliveryAddress)
 	if in.Name == "" || in.Email == "" || in.Phone == "" {
-		writeJSON(w, 400, map[string]string{"error": "Заполните имя, email и телефон"})
+		apiError(w, http.StatusBadRequest, "Заполните имя, электронную почту и телефон.")
 		return
 	}
-	rows, e := db.Query(`SELECT p.name,p.price,c.quantity FROM carts c JOIN products p ON p.name=c.product_name WHERE c.owner_key=?`, key)
-	if e != nil {
-		writeJSON(w, 500, map[string]string{"error": "database error"})
-		return
+	if in.DeliveryMethod == "" {
+		in.DeliveryMethod = "pickup"
 	}
-	type item struct {
-		name       string
-		price, qty int
-	}
-	items := []item{}
-	for rows.Next() {
-		var v item
-		if rows.Scan(&v.name, &v.price, &v.qty) == nil {
-			items = append(items, v)
+	var delivery deliveryOption
+	for _, option := range deliveryOptions {
+		if option.Method == in.DeliveryMethod {
+			delivery = option
+			break
 		}
 	}
-	rows.Close()
+	if delivery.Method == "" {
+		apiError(w, http.StatusBadRequest, "Выберите способ получения заказа.")
+		return
+	}
+	if delivery.Method == "pickup" {
+		in.DeliveryAddress = ""
+	} else if in.DeliveryAddress == "" || utf8.RuneCountInString(in.DeliveryAddress) > 400 {
+		apiError(w, http.StatusBadRequest, "Укажите адрес доставки длиной до 400 символов.")
+		return
+	}
+
+	key := ownerKey(w, r)
+	if key == "v:" {
+		apiError(w, http.StatusInternalServerError, "Не удалось открыть корзину.")
+		return
+	}
+	tx, err := db.BeginTx(r.Context(), nil)
+	if err != nil {
+		databaseError(w, err)
+		return
+	}
+	defer tx.Rollback()
+
+	items, err := checkoutItems(tx, key)
+	if err != nil {
+		databaseError(w, err)
+		return
+	}
 	if len(items) == 0 {
-		writeJSON(w, 400, map[string]string{"error": "Корзина пуста"})
+		apiError(w, http.StatusBadRequest, "Корзина пуста.")
 		return
 	}
-	a, logged := currentAccount(r)
-	discount := 0
-	if logged {
-		discount = a.ActiveDiscount
+	var userID any
+	var balance, discount int
+	if id, err := strconv.ParseInt(strings.TrimPrefix(key, "u:"), 10, 64); err == nil {
+		userID = id
+		if err := tx.QueryRow(`SELECT bonus_balance,active_discount FROM users WHERE id=?`, id).Scan(&balance, &discount); err != nil {
+			databaseError(w, err)
+			return
+		}
 	}
-	tx, e := db.Begin()
-	if e != nil {
-		writeJSON(w, 500, map[string]string{"error": "database error"})
-		return
-	}
+
+	grandTotal := delivery.Fee
 	totalSpent := 0
-	grand := 0
-	for _, it := range items {
-		sub := it.price * it.qty
-		sub -= sub * discount / 100
-		spent := 0
-		if logged && in.UseBonuses {
-			remaining := a.BonusBalance - totalSpent
-			if remaining > sub {
-				remaining = sub
-			}
-			if remaining > 0 {
-				spent = remaining
-			}
+	for i := range items {
+		item := &items[i]
+		subtotal := item.price - item.price*discount/100
+		if in.UseBonuses {
+			item.bonusSpent = min(max(0, balance-totalSpent), subtotal)
 		}
-		totalSpent += spent
-		total := sub - spent
-		grand += total
-		var userID any
-		if logged {
-			userID = a.ID
-		}
-		_, e = tx.Exec(`INSERT INTO orders(user_id,product_name,customer_name,email,phone,comment,price,discount,bonus_spent,total,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)`, userID, it.name, in.Name, in.Email, in.Phone, in.Comment, it.price*it.qty, discount, spent, total, time.Now().UTC().Format(time.RFC3339))
-		if e != nil {
-			tx.Rollback()
-			writeJSON(w, 500, map[string]string{"error": "Не удалось сохранить заказ"})
+		item.total = subtotal - item.bonusSpent
+		totalSpent += item.bonusSpent
+		grandTotal += item.total
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	result, err := tx.Exec(`INSERT INTO cart_checkouts(delivery_method,delivery_fee,delivery_address,total,created_at) VALUES(?,?,?,?,?)`,
+		delivery.Method, delivery.Fee, in.DeliveryAddress, grandTotal, now)
+	if err != nil {
+		databaseError(w, err)
+		return
+	}
+	checkoutID, err := result.LastInsertId()
+	if err != nil {
+		databaseError(w, err)
+		return
+	}
+	for _, item := range items {
+		_, err := tx.Exec(`INSERT INTO orders(user_id,product_name,customer_name,email,phone,comment,price,discount,bonus_spent,total,created_at,checkout_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+			userID, item.name, in.Name, in.Email, in.Phone, in.Comment, item.price, discount, item.bonusSpent, item.total, now, checkoutID)
+		if err != nil {
+			databaseError(w, err)
 			return
 		}
 	}
-	if logged && totalSpent > 0 {
-		_, e = tx.Exec(`UPDATE users SET bonus_balance=bonus_balance-? WHERE id=?`, totalSpent, a.ID)
-		if e != nil {
-			tx.Rollback()
-			writeJSON(w, 500, map[string]string{"error": "Не удалось списать бонусы"})
+	if userID != nil && (totalSpent > 0 || discount > 0) {
+		if _, err := tx.Exec(`UPDATE users SET bonus_balance=bonus_balance-?,active_discount=0 WHERE id=?`, totalSpent, userID); err != nil {
+			databaseError(w, err)
 			return
 		}
 	}
-	if _, e = tx.Exec(`DELETE FROM carts WHERE owner_key=?`, key); e != nil {
-		tx.Rollback()
-		writeJSON(w, 500, map[string]string{"error": "Не удалось очистить корзину"})
+	if _, err := tx.Exec(`DELETE FROM carts WHERE owner_key=?`, key); err != nil {
+		databaseError(w, err)
 		return
 	}
-	if e = tx.Commit(); e != nil {
-		writeJSON(w, 500, map[string]string{"error": "Не удалось завершить заказ"})
+	if err := tx.Commit(); err != nil {
+		databaseError(w, err)
 		return
 	}
-	writeJSON(w, 201, map[string]any{"created": true, "total": grand, "bonus_spent": totalSpent})
+	writeJSON(w, http.StatusCreated, map[string]any{
+		"created": true, "checkout_id": checkoutID, "total": grandTotal,
+		"bonus_spent": totalSpent, "delivery_method": delivery.Method, "delivery_fee": delivery.Fee,
+	})
 }
+
+type checkoutItem struct {
+	name                     string
+	price, bonusSpent, total int
+}
+
+func checkoutItems(tx *sql.Tx, owner string) ([]checkoutItem, error) {
+	rows, err := tx.Query(`SELECT p.name,p.price*c.quantity FROM carts c JOIN products p ON p.name=c.product_name
+		WHERE c.owner_key=? ORDER BY c.updated_at DESC,p.name`, owner)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []checkoutItem
+	for rows.Next() {
+		var item checkoutItem
+		if err := rows.Scan(&item.name, &item.price); err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
+}
+
 func cartHandler(w http.ResponseWriter, r *http.Request) {
 	key := ownerKey(w, r)
 	if key == "v:" {
@@ -143,7 +207,7 @@ func cartHandler(w http.ResponseWriter, r *http.Request) {
 			total += price * qty
 			items = append(items, map[string]any{"name": name, "description": desc, "price": price, "image": img, "quantity": qty, "line_total": price * qty})
 		}
-		writeJSON(w, 200, map[string]any{"items": items, "total": total})
+		writeJSON(w, 200, map[string]any{"items": items, "total": total, "delivery_options": deliveryOptions})
 	case http.MethodPost:
 		var in struct {
 			ProductName string `json:"product_name"`
@@ -178,7 +242,6 @@ func cartHandler(w http.ResponseWriter, r *http.Request) {
 func cartItemHandler(w http.ResponseWriter, r *http.Request) {
 	key := ownerKey(w, r)
 	name := strings.TrimPrefix(r.URL.Path, "/api/cart/")
-	name, _ = urlPathUnescape(name)
 	if name == "" {
 		writeJSON(w, 400, map[string]string{"error": "product required"})
 		return
@@ -215,12 +278,11 @@ func cartItemHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", 405)
 	}
 }
-func urlPathUnescape(s string) (string, error) { return url.QueryUnescape(s) }
 func viewedHandler(w http.ResponseWriter, r *http.Request) {
 	key := ownerKey(w, r)
 	switch r.Method {
 	case http.MethodGet:
-		rows, e := db.Query(`SELECT p.name,p.description,p.price,p.image,p.category,p.alt FROM recently_viewed v JOIN products p ON p.name=v.product_name WHERE v.owner_key=? ORDER BY v.viewed_at DESC LIMIT 12`, key)
+		rows, e := db.Query(`SELECT p.name,p.description,p.price,p.image,p.category,COALESCE(p.alt,'') FROM recently_viewed v JOIN products p ON p.name=v.product_name WHERE v.owner_key=? ORDER BY v.viewed_at DESC LIMIT 12`, key)
 		if e != nil {
 			writeJSON(w, 500, map[string]string{"error": "database error"})
 			return
@@ -264,7 +326,7 @@ func markProfileSeenHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
-	_, e := db.Exec(`INSERT OR IGNORE INTO reply_reads(reply_id,user_id,read_at) SELECT rr.id,?,? FROM review_replies rr JOIN reviews rv ON rv.id=rr.review_id WHERE rv.account_id=?`, a.ID, now, a.ID)
+	_, e := db.Exec(`INSERT OR IGNORE INTO reply_reads(reply_id,user_id,read_at) SELECT rr.id,?,? FROM review_replies rr JOIN reviews rv ON rv.id=rr.review_id WHERE rv.account_id=? AND rv.hidden=0 AND rr.hidden=0`, a.ID, now, a.ID)
 	if e != nil {
 		writeJSON(w, 500, map[string]string{"error": "database error"})
 		return
@@ -283,9 +345,7 @@ func notificationCountHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var replies, discounts int
-	_ = db.QueryRow(`SELECT COUNT(*) FROM review_replies rr JOIN reviews rv ON rv.id=rr.review_id LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE rv.account_id=? AND rd.reply_id IS NULL`, a.ID, a.ID).Scan(&replies)
+	_ = db.QueryRow(`SELECT COUNT(*) FROM review_replies rr JOIN reviews rv ON rv.id=rr.review_id LEFT JOIN reply_reads rd ON rd.reply_id=rr.id AND rd.user_id=? WHERE rv.account_id=? AND rv.hidden=0 AND rr.hidden=0 AND rd.reply_id IS NULL`, a.ID, a.ID).Scan(&replies)
 	_ = db.QueryRow(`SELECT COUNT(*) FROM profile_notifications WHERE user_id=? AND read_at IS NULL`, a.ID).Scan(&discounts)
 	writeJSON(w, 200, map[string]int{"unread_count": replies + discounts})
 }
-
-var _ = sql.ErrNoRows

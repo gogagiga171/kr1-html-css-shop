@@ -1,35 +1,19 @@
-# Instrumental — Go backend + SQLite
+# Сервер INSTRUMENTAL
 
-## Requirements
-- Go 1.23+
-- GCC (needed by SQLite driver)
+Запуск и настройка пароля администратора описаны в [README.md](README.md). При обновлении сервер применяет миграции SQLite автоматически. Для запуска с другим каталогом сайта передайте путь первым аргументом, например `go run . ..`.
 
-## Run locally
-From the project root (where `index.html` is):
+## API
 
-```bash
-cd backend
-go mod tidy
-go run .
-```
+- `GET /api/products` возвращает каталог.
+- `GET/POST /api/reviews` читает и сохраняет отзывы. `POST /api/reviews/reply` сохраняет ответ вошедшего покупателя.
+- `GET/POST /api/support` читает переписку посетителя и принимает сообщения. Первое сообщение и его заявка сохраняются в одной транзакции.
+- `POST /api/admin/login`, `GET /api/admin/session` и `POST /api/admin/logout` управляют отдельной сессией администратора. Пароль берётся из `INSTRUMENTAL_ADMIN_PASSWORD`. Сессия действует до восьми часов или перезапуска сервера.
+- `POST/PUT/DELETE /api/admin/products` управляет каталогом. При изменении и удалении исходное название передаётся параметром `name`.
+- `GET /api/admin/comments` перечисляет отзывы и ответы. `PATCH/DELETE /api/admin/comments/{kind}/{id}` меняет видимость или удаляет комментарий.
+- `GET /api/admin/tickets` перечисляет заявки. `GET/POST /api/admin/tickets/{id}` читает переписку и сохраняет ответ магазина.
+- `GET/POST /api/cart` возвращает корзину с тарифами и добавляет товары. `PUT/DELETE /api/cart/<product>` меняет количество или удаляет товар.
+- `POST /api/cart/checkout` принимает `delivery_method` (`pickup`, `standard` или `priority`) и `delivery_address`. Сервер рассчитывает стоимость доставки и сохраняет её в `cart_checkouts`, связывая позиции заказа через `orders.checkout_id`.
+- `POST /api/orders` оформляет прежнюю заявку на отдельный товар.
+- Остальные маршруты обслуживают профиль, избранное, просмотренные товары, бонусы и уведомления.
 
-Open http://localhost:8080. The backend creates `data/instrumental.db` on first run and seeds product rows from `backend/data/products.json`. Database schema upgrades are applied automatically on startup.
-
-## APIs
-- `GET /api/products` — products/catalog
-- `GET /api/reviews?product=...` — product reviews with reply records
-- `POST /api/reviews` — add review; if signed in, it is attached to the account
-- `POST /api/reviews/reply` — authenticated reply to a review
-- `POST /api/review-replies/read` — mark a reply read for the review owner
-- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
-- `GET /api/profile` — account details, bonuses, favorites, own reviews and unread reply notifications
-- `POST /api/wheel/spin` — random wheel prize; one spin per 24 hours
-- `GET/POST /api/favorites`, `DELETE /api/favorites/<product>` — favorites for guest visitors or signed-in accounts
-- `GET/POST /api/cart`, `PUT/DELETE /api/cart/<product>`, `POST /api/cart/checkout` — persistent cart and multi-item order
-- `GET/POST /api/viewed` — recently viewed products
-- `GET /api/notifications/count`, `POST /api/profile/seen` — notification count and mark-as-seen
-- `POST /api/orders` — save order request; apply account discount and optionally redeem bonuses
-
-Accounts are password-hashed with PBKDF2-HMAC-SHA256 and use HttpOnly session cookies. Signing in or registering merges guest favorites into the account. Bonus rewards add to the account balance; discount rewards are stored as an active account discount and applied to the next order. Bonus points are deducted at order submission.
-
-Anonymous favorites are associated with a server-issued HttpOnly cookie. Products, reviews, favorites, accounts, rewards, replies, read markers and order requests are stored in SQLite. Theme choice remains in localStorage as a UI preference.
+Покупатели входят в профиль по электронной почте. Пароли хешируются PBKDF2-HMAC-SHA256. Сессии используют HttpOnly cookie.
