@@ -2671,7 +2671,7 @@ img {
   }
 }
 
-/* Fortune wheel: labels face inward; wheel stops its selected sector at the fixed pointer. */
+/* Подписи стоят по центру каждого сектора; нижний край текста направлен к ступице. */
 .fortune-wheel {
   transition: transform 4s cubic-bezier(0.12, 0.75, 0.14, 1);
 }
@@ -2681,27 +2681,48 @@ img {
 }
 
 .fortune-wheel__segments span {
-  transform: rotate(30deg) translateY(-102px) rotate(0deg);
+  transform: rotate(30deg) translateY(-102px) rotate(180deg);
 }
 
 .fortune-wheel__segments span:nth-child(2) {
-  transform: rotate(90deg) translateY(-102px) rotate(0deg);
+  transform: rotate(90deg) translateY(-102px) rotate(180deg);
 }
 
 .fortune-wheel__segments span:nth-child(3) {
-  transform: rotate(150deg) translateY(-102px) rotate(0deg);
+  transform: rotate(150deg) translateY(-102px) rotate(180deg);
 }
 
 .fortune-wheel__segments span:nth-child(4) {
-  transform: rotate(210deg) translateY(-102px) rotate(0deg);
+  transform: rotate(210deg) translateY(-102px) rotate(180deg);
 }
 
 .fortune-wheel__segments span:nth-child(5) {
-  transform: rotate(270deg) translateY(-102px) rotate(0deg);
+  transform: rotate(270deg) translateY(-102px) rotate(180deg);
 }
 
 .fortune-wheel__segments span:nth-child(6) {
-  transform: rotate(330deg) translateY(-102px) rotate(0deg);
+  transform: rotate(330deg) translateY(-102px) rotate(180deg);
+}
+
+@media (max-width: 700px) {
+  .fortune-wheel__segments span {
+    transform: rotate(30deg) translateY(clamp(-102px, -26vw, -72px)) rotate(180deg);
+  }
+  .fortune-wheel__segments span:nth-child(2) {
+    transform: rotate(90deg) translateY(clamp(-102px, -26vw, -72px)) rotate(180deg);
+  }
+  .fortune-wheel__segments span:nth-child(3) {
+    transform: rotate(150deg) translateY(clamp(-102px, -26vw, -72px)) rotate(180deg);
+  }
+  .fortune-wheel__segments span:nth-child(4) {
+    transform: rotate(210deg) translateY(clamp(-102px, -26vw, -72px)) rotate(180deg);
+  }
+  .fortune-wheel__segments span:nth-child(5) {
+    transform: rotate(270deg) translateY(clamp(-102px, -26vw, -72px)) rotate(180deg);
+  }
+  .fortune-wheel__segments span:nth-child(6) {
+    transform: rotate(330deg) translateY(clamp(-102px, -26vw, -72px)) rotate(180deg);
+  }
 }
 
 @media (max-width: 700px) {
@@ -2990,22 +3011,22 @@ img {
 
 /* Fortune labels sit 60px from the wheel centre. */
 .fortune-wheel__segments span {
-  transform: rotate(0deg) translateY(-60px) rotate(0deg);
+  transform: rotate(30deg) translateY(-60px);
 }
 .fortune-wheel__segments span:nth-child(2) {
-  transform: rotate(60deg) translateY(-60px) rotate(-60deg);
+  transform: rotate(90deg) translateY(-60px);
 }
 .fortune-wheel__segments span:nth-child(3) {
-  transform: rotate(120deg) translateY(-60px) rotate(-120deg);
+  transform: rotate(150deg) translateY(-60px);
 }
 .fortune-wheel__segments span:nth-child(4) {
-  transform: rotate(180deg) translateY(-60px) rotate(-180deg);
+  transform: rotate(210deg) translateY(-60px);
 }
 .fortune-wheel__segments span:nth-child(5) {
-  transform: rotate(240deg) translateY(-60px) rotate(-240deg);
+  transform: rotate(270deg) translateY(-60px);
 }
 .fortune-wheel__segments span:nth-child(6) {
-  transform: rotate(300deg) translateY(-60px) rotate(-300deg);
+  transform: rotate(330deg) translateY(-60px);
 }
 @media (max-width: 700px) {
   .fortune-wheel__segments span {
