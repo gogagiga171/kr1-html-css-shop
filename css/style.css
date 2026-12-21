@@ -413,7 +413,7 @@ img {
   position: absolute;
   inset: 0 0 0 auto;
   width: min(100%, 780px);
-  background: url("../assets/workshop.webp") right center / contain no-repeat;
+  background: url("/assets/workshop.webp") right center / contain no-repeat;
   mask-image: linear-gradient(90deg, transparent, #000 29%);
   pointer-events: none;
 }
@@ -847,14 +847,10 @@ img {
   display: block;
   width: 13px;
   height: 38px;
-  fill: currentColor;
+  background-color: currentColor;
+  mask: url("/assets/screw.svg") center / contain no-repeat;
   transform: rotate(180deg) translateY(10px);
   transform-origin: center;
-  transition: fill 0.2s ease;
-}
-.to-top:hover .to-top__screw,
-.to-top:focus-visible .to-top__screw {
-  fill: var(--accent);
 }
 .to-top[hidden] {
   display: none !important;
