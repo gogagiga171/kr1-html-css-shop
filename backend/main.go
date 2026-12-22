@@ -101,9 +101,12 @@ func main() {
 	registerAdminRoutes(mux)
 	mux.HandleFunc("GET /api/support", supportHandler)
 	mux.HandleFunc("POST /api/support", supportHandler)
-	mux.Handle("/", staticHandler(webDir))
+	mux.Handle("/", staticHandler(filepath.Join(webDir, "dist")))
 
-	addr := ":8080"
+	addr := os.Getenv("INSTRUMENTAL_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
 	log.Printf("Instrumental server listening on %s; serving %s", addr, webDir)
 	log.Fatal(http.ListenAndServe(addr, mux))
 }
@@ -120,9 +123,26 @@ func staticHandler(root string) http.Handler {
 		}
 		switch cleanPath {
 		case "/", "/index.html", "/about.html", "/catalog.html", "/contacts.html", "/product.html",
-			"/favorites.html", "/profile.html", "/cart.html", "/admin.html", "/robots.txt", "/sitemap.xml":
+			"/favorites.html", "/profile.html", "/cart.html", "/admin.html":
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.Header().Set("Allow", "GET, HEAD")
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+				return
+			}
+			entry := filepath.Join(root, "index.html")
+			if _, err := os.Stat(entry); errors.Is(err, os.ErrNotExist) {
+				http.Error(w, "Build the frontend with npm run build or start the Vite development server.", http.StatusServiceUnavailable)
+				return
+			}
+			if cleanPath == "/favorites.html" || cleanPath == "/profile.html" || cleanPath == "/admin.html" {
+				w.Header().Set("X-Robots-Tag", "noindex")
+			}
+			w.Header().Set("Cache-Control", "no-cache")
+			http.ServeFile(w, r, entry)
+			return
+		case "/robots.txt", "/sitemap.xml":
 		default:
-			publicFile := strings.HasPrefix(cleanPath, "/assets/") || strings.HasPrefix(cleanPath, "/css/") || strings.HasPrefix(cleanPath, "/js/")
+			publicFile := strings.HasPrefix(cleanPath, "/assets/") || strings.HasPrefix(cleanPath, "/bundle/")
 			if !publicFile || path.Ext(cleanPath) == "" {
 				http.NotFound(w, r)
 				return
